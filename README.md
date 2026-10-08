@@ -5,7 +5,7 @@ Telling lost memories from hard-to-reach ones in a degrading memory graph.
 ## Setup (do once)
 ```bash
 # 1. clone the repo
-git clone https://github.com/<owner>/gml-group40-degrading-memory-graph.git
+git clone https://github.com/MysticL2/gml-group40-degrading-memory-graph.git
 cd gml-group40-degrading-memory-graph
 
 # 2. create and activate the environment
