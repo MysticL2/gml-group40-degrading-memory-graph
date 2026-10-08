@@ -1,3 +1,12 @@
+# Dataset: downloaded with download_data.py, not ours to redistribute
+data/*.json
+
+# Graph files: rebuilt with src/one_person.py
+outputs/conv-*.json
+
+# Python cache, created automatically
+__pycache__/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
