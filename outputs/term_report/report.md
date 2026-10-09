@@ -5,7 +5,7 @@ Made by `python src/term_report.py`. Numbers only: nothing here is a decision.
 Settings (all in `src/config.py`): spaCy 3.8.16 with `en_core_web_trf` 3.8.0;
 entity labels PERSON, GPE, LOC, FAC, ORG, EVENT, WORK_OF_ART, PRODUCT; NORP off;
 entity limit 25% of a speaker's memories; concept in at least 2 memories and at most X = 10%;
-max_group_size 12; seed 0. Sections 1 to 4, 6 and 7 use these settings. Section 5 varies X and the cap.
+max_group_size 12; a link through one shared concept needs a topic similarity of at least 0.4; seed 0. Sections 1 to 4, 6 and 7 use these settings. Section 5 varies X and the cap.
 
 A term link has a kind: **entity** (the two memories share only named entities), **concept** (only nouns) or **both**.
 
@@ -16,27 +16,27 @@ A term link has a kind: **entity** (the two memories share only named entities),
 
 | speaker | memories | old entity links | term links | kind: entity | kind: concept | kind: both | memories linked through an entity | memories linked through a concept | memories with any term link |
 |---|---|---|---|---|---|---|---|---|---|
-| conv-26 Caroline | 102 | 3 | 412 | 0 | 411 | 1 | 2% | 90% | 90% |
-| conv-26 Melanie | 82 | 0 | 136 | 0 | 136 | 0 | 0% | 71% | 71% |
-| conv-30 Jon | 86 | 0 | 172 | 0 | 172 | 0 | 0% | 77% | 77% |
-| conv-30 Gina | 83 | 1 | 143 | 0 | 142 | 1 | 2% | 71% | 71% |
-| conv-41 John | 172 | 15 | 558 | 6 | 548 | 4 | 3% | 91% | 91% |
-| conv-41 Maria | 152 | 5 | 495 | 1 | 491 | 3 | 3% | 90% | 90% |
-| conv-42 Joanna | 146 | 4 | 483 | 0 | 482 | 1 | 1% | 89% | 89% |
-| conv-42 Nate | 120 | 4 | 363 | 3 | 360 | 0 | 5% | 73% | 76% |
-| conv-43 Tim | 126 | 114 | 267 | 13 | 249 | 5 | 14% | 80% | 83% |
-| conv-43 John | 141 | 4 | 396 | 6 | 388 | 2 | 9% | 89% | 91% |
-| conv-44 Audrey | 152 | 29 | 476 | 25 | 450 | 1 | 9% | 86% | 88% |
-| conv-44 Andrew | 125 | 77 | 467 | 70 | 392 | 5 | 14% | 83% | 86% |
-| conv-47 James | 134 | 32 | 246 | 22 | 218 | 6 | 16% | 80% | 85% |
-| conv-47 John | 134 | 5 | 420 | 2 | 415 | 3 | 7% | 87% | 87% |
-| conv-48 Deborah | 142 | 23 | 641 | 14 | 625 | 2 | 6% | 93% | 93% |
-| conv-48 Jolene | 149 | 14 | 354 | 4 | 347 | 3 | 4% | 82% | 83% |
-| conv-49 Evan | 124 | 12 | 383 | 7 | 372 | 4 | 9% | 90% | 91% |
-| conv-49 Sam | 116 | 3 | 229 | 2 | 226 | 1 | 3% | 83% | 83% |
-| conv-50 Calvin | 136 | 264 | 490 | 126 | 345 | 19 | 22% | 85% | 88% |
-| conv-50 Dave | 119 | 47 | 307 | 42 | 261 | 4 | 17% | 88% | 89% |
-| **all 20** | 2541 | 656 | 7438 | 343 | 7030 | 65 | 8% | 85% | 86% |
+| conv-26 Caroline | 102 | 3 | 270 | 0 | 269 | 1 | 2% | 85% | 85% |
+| conv-26 Melanie | 82 | 0 | 94 | 0 | 94 | 0 | 0% | 60% | 60% |
+| conv-30 Jon | 86 | 0 | 134 | 0 | 134 | 0 | 0% | 70% | 70% |
+| conv-30 Gina | 83 | 1 | 108 | 0 | 107 | 1 | 2% | 65% | 65% |
+| conv-41 John | 172 | 15 | 304 | 6 | 294 | 4 | 3% | 81% | 82% |
+| conv-41 Maria | 152 | 5 | 279 | 1 | 275 | 3 | 3% | 83% | 83% |
+| conv-42 Joanna | 146 | 4 | 345 | 0 | 344 | 1 | 1% | 82% | 82% |
+| conv-42 Nate | 120 | 4 | 295 | 3 | 292 | 0 | 5% | 67% | 69% |
+| conv-43 Tim | 126 | 114 | 150 | 13 | 132 | 5 | 14% | 63% | 70% |
+| conv-43 John | 141 | 4 | 181 | 6 | 173 | 2 | 9% | 78% | 81% |
+| conv-44 Audrey | 152 | 29 | 345 | 25 | 319 | 1 | 9% | 84% | 86% |
+| conv-44 Andrew | 125 | 77 | 308 | 70 | 233 | 5 | 14% | 80% | 83% |
+| conv-47 James | 134 | 32 | 145 | 22 | 117 | 6 | 16% | 68% | 75% |
+| conv-47 John | 134 | 5 | 229 | 2 | 224 | 3 | 7% | 77% | 79% |
+| conv-48 Deborah | 142 | 23 | 382 | 14 | 366 | 2 | 6% | 82% | 83% |
+| conv-48 Jolene | 149 | 14 | 219 | 4 | 212 | 3 | 4% | 74% | 76% |
+| conv-49 Evan | 124 | 12 | 211 | 7 | 200 | 4 | 9% | 78% | 80% |
+| conv-49 Sam | 116 | 3 | 133 | 2 | 130 | 1 | 3% | 72% | 72% |
+| conv-50 Calvin | 136 | 264 | 352 | 126 | 207 | 19 | 22% | 74% | 79% |
+| conv-50 Dave | 119 | 47 | 164 | 42 | 118 | 4 | 17% | 73% | 76% |
+| **all 20** | 2541 | 656 | 4648 | 343 | 4240 | 65 | 8% | 76% | 78% |
 
 ## 2. Overlap with the other link types
 
@@ -45,9 +45,9 @@ Share of term links whose pair of memories also has a topic link or a conversati
 | kind | term links | also a topic link | also a conversation link | term link only |
 |---|---|---|---|---|
 | entity | 343 | 120 (35%) | 31 (9%) | 211 (62%) |
-| concept | 7030 | 1629 (23%) | 370 (5%) | 5249 (75%) |
+| concept | 4240 | 1618 (38%) | 317 (7%) | 2520 (59%) |
 | both | 65 | 52 (80%) | 17 (26%) | 11 (17%) |
-| all | 7438 | 1801 (24%) | 418 (6%) | 5471 (74%) |
+| all | 4648 | 1790 (39%) | 365 (8%) | 2742 (59%) |
 
 ## 3. Memories that rely only on the forced "most similar" link
 
@@ -57,27 +57,27 @@ The columns count how many of those memories have no other link, depending on wh
 
 | speaker | memories | best cosine below 0.5 | conversation only | + old entity links | + entity-kind term links | + concept-kind term links | + all term links |
 |---|---|---|---|---|---|---|---|
-| conv-26 Caroline | 102 | 14 | 3 | 3 | 3 | 1 | 1 |
-| conv-26 Melanie | 82 | 11 | 3 | 3 | 3 | 2 | 2 |
+| conv-26 Caroline | 102 | 14 | 3 | 3 | 3 | 3 | 3 |
+| conv-26 Melanie | 82 | 11 | 3 | 3 | 3 | 3 | 3 |
 | conv-30 Jon | 86 | 5 | 0 | 0 | 0 | 0 | 0 |
 | conv-30 Gina | 83 | 8 | 2 | 2 | 2 | 1 | 1 |
-| conv-41 John | 172 | 22 | 6 | 6 | 6 | 3 | 3 |
-| conv-41 Maria | 152 | 21 | 10 | 10 | 10 | 2 | 2 |
-| conv-42 Joanna | 146 | 21 | 9 | 8 | 9 | 2 | 2 |
-| conv-42 Nate | 120 | 18 | 6 | 6 | 6 | 2 | 2 |
-| conv-43 Tim | 126 | 24 | 5 | 4 | 5 | 2 | 2 |
-| conv-43 John | 141 | 32 | 15 | 15 | 15 | 3 | 3 |
-| conv-44 Audrey | 152 | 10 | 4 | 4 | 4 | 2 | 2 |
-| conv-44 Andrew | 125 | 10 | 6 | 6 | 6 | 3 | 3 |
-| conv-47 James | 134 | 31 | 17 | 17 | 17 | 6 | 6 |
-| conv-47 John | 134 | 30 | 14 | 14 | 14 | 6 | 6 |
-| conv-48 Deborah | 142 | 17 | 4 | 4 | 4 | 1 | 1 |
-| conv-48 Jolene | 149 | 10 | 4 | 3 | 4 | 1 | 1 |
+| conv-41 John | 172 | 22 | 6 | 6 | 6 | 5 | 5 |
+| conv-41 Maria | 152 | 21 | 10 | 10 | 10 | 4 | 4 |
+| conv-42 Joanna | 146 | 21 | 9 | 8 | 9 | 4 | 4 |
+| conv-42 Nate | 120 | 18 | 6 | 6 | 6 | 3 | 3 |
+| conv-43 Tim | 126 | 24 | 5 | 4 | 5 | 4 | 4 |
+| conv-43 John | 141 | 32 | 15 | 15 | 15 | 8 | 8 |
+| conv-44 Audrey | 152 | 10 | 4 | 4 | 4 | 3 | 3 |
+| conv-44 Andrew | 125 | 10 | 6 | 6 | 6 | 6 | 6 |
+| conv-47 James | 134 | 31 | 17 | 17 | 17 | 10 | 10 |
+| conv-47 John | 134 | 30 | 14 | 14 | 14 | 11 | 11 |
+| conv-48 Deborah | 142 | 17 | 4 | 4 | 4 | 2 | 2 |
+| conv-48 Jolene | 149 | 10 | 4 | 3 | 4 | 3 | 3 |
 | conv-49 Evan | 124 | 15 | 2 | 2 | 2 | 0 | 0 |
-| conv-49 Sam | 116 | 15 | 7 | 7 | 7 | 4 | 4 |
-| conv-50 Calvin | 136 | 15 | 4 | 3 | 4 | 1 | 1 |
-| conv-50 Dave | 119 | 9 | 5 | 5 | 5 | 0 | 0 |
-| **all 20** | 2541 | 338 | 126 | 122 | 126 | 42 | 42 |
+| conv-49 Sam | 116 | 15 | 7 | 7 | 7 | 5 | 5 |
+| conv-50 Calvin | 136 | 15 | 4 | 3 | 4 | 2 | 2 |
+| conv-50 Dave | 119 | 9 | 5 | 5 | 5 | 3 | 3 |
+| **all 20** | 2541 | 338 | 126 | 122 | 126 | 80 | 80 |
 
 ## 4. Most frequent kept terms
 
@@ -112,17 +112,22 @@ Term links only, all 2,541 memories pooled. X is the concept limit. It does not 
 
 | X (%) | cap 12 | term links | kind: entity | kind: concept | kind: both | degree mean | median | 90th pct | max | degree 0 | 1-5 | 6-20 | 21+ | largest entity group | largest concept group |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 5 | on | 4074 | 362 | 3666 | 46 | 3.2 | 2 | 8 | 19 | 23% | 57% | 20% | 0% | 12 (toby, Andrew) | 7 (teammate, John) |
-| 5 | off | 4246 | 534 | 3657 | 55 | 3.3 | 2 | 8 | 24 | 22% | 57% | 21% | 0% | 14 (harry potter, Tim) | 7 (teammate, John) |
-| 10 | on | 7438 | 343 | 7030 | 65 | 5.9 | 5 | 13 | 31 | 14% | 42% | 43% | 1% | 12 (toby, Andrew) | 12 (tournament, John) |
-| 10 | off | 8289 | 514 | 7700 | 75 | 6.5 | 5 | 15 | 36 | 13% | 39% | 45% | 3% | 14 (harry potter, Tim) | 15 (kid, John) |
-| 25 | on | 7780 | 343 | 7372 | 65 | 6.1 | 5 | 14 | 31 | 13% | 41% | 44% | 2% | 12 (toby, Andrew) | 12 (tournament, John) |
-| 25 | off | 13799 | 501 | 13210 | 88 | 10.9 | 8 | 25 | 48 | 8% | 30% | 44% | 17% | 14 (harry potter, Tim) | 28 (family, John) |
+| 5 | on | 2530 | 362 | 2122 | 46 | 2.0 | 1 | 5 | 18 | 33% | 59% | 8% | 0% | 12 (toby, Andrew) | 7 (teammate, John) |
+| 5 | off | 2703 | 534 | 2114 | 55 | 2.1 | 1 | 5 | 23 | 32% | 59% | 9% | 0% | 14 (harry potter, Tim) | 7 (teammate, John) |
+| 10 | on | 4648 | 343 | 4240 | 65 | 3.7 | 2 | 9 | 24 | 22% | 53% | 25% | 0% | 12 (toby, Andrew) | 12 (tournament, John) |
+| 10 | off | 5193 | 514 | 4604 | 75 | 4.1 | 3 | 10 | 25 | 21% | 50% | 28% | 0% | 14 (harry potter, Tim) | 15 (kid, John) |
+| 25 | on | 4877 | 343 | 4469 | 65 | 3.8 | 3 | 10 | 25 | 22% | 51% | 27% | 0% | 12 (toby, Andrew) | 12 (tournament, John) |
+| 25 | off | 8379 | 501 | 7790 | 88 | 6.6 | 4 | 17 | 42 | 15% | 42% | 39% | 4% | 14 (harry potter, Tim) | 28 (family, John) |
 
 ## 6. Links for manual review
 
 `review_links.csv` has 90 random term links from all speakers: 30 of kind entity, 30 of kind concept, 30 of kind both (seed 0).
-Columns: both memory texts, the shared terms and the kind, plus two empty columns for two reviewers.
+Columns: both memory texts, the shared terms and the kind, plus `rating_1` and `rating_2`, one for each of two reviewers.
+Each reviewer rates every link without looking at the other's ratings:
+
+- **2**: really relevant. The two memories are about the same event, person, place or activity.
+- **1**: a bit relevant. They share a feeling or theme, but are about different events.
+- **0**: not relevant. They only share a word.
 
 ## 7. Caroline's graph
 
@@ -130,7 +135,7 @@ Columns: both memory texts, the shared terms and the kind, plus two empty column
 
 ## Choices made where the brief was open
 
-- **Speakers' own names are not entities** (`EXCLUDE_SPEAKER_NAMES = True`), as in the old rule. With the setting off, the partner's name would add 173 links in total (Caroline 5, Melanie 51, Jon 58, Jolene 59), and none for the other speakers, whose partner's name is over the 25% limit or the cap.
+- **Speakers' own names are not entities** (`EXCLUDE_SPEAKER_NAMES = True`), as in the old rule. With the setting off, the partner's name would add 177 links in total (Caroline 6, Melanie 52, Jon 60, Jolene 59), and none for the other speakers, whose partner's name is over the 25% limit or the cap.
 - **One model for everyone.** `config.SPACY_MODEL` names one model. The code stops with the install command if it is missing; it does not fall back to another model, because that would give teammates different graphs.
 - **Masking** is done by skipping every noun inside any entity span, kept or dropped. The text is not parsed a second time.
 - **Compound nouns are split**: "support group" gives the concepts "support" and "group".

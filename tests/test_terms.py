@@ -5,6 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+import numpy as np
 import spacy
 from spacy.tokens import Doc
 
@@ -106,6 +107,19 @@ class Filters(unittest.TestCase):
         self.assertEqual(links[(0, 3)]["terms"], ["dog"])
         only_entity = term_links(memories(40, e_sweden=2), max_group_size=None)
         self.assertEqual(only_entity[(0, 1)]["kind"], "entity")
+
+    def test_one_shared_concept_needs_similar_meaning(self):
+        m = memories(40, c_photo=3, c_yoga=2, e_sweden=2)
+        m[2][0].add("oslo"), m[3][0].add("oslo")
+        sim = np.zeros((40, 40))
+        sim[0, 2] = 0.45
+        links = term_links(m, sim, similar_min=0.4, max_group_size=None)
+        self.assertIn((0, 1), links)  # photo + yoga + sweden: several terms, no similarity needed
+        self.assertIn((0, 2), links)  # one concept, similar enough
+        self.assertNotIn((1, 2), links)  # one concept, not similar: "they only share a word"
+        self.assertIn((2, 3), links)  # one entity is enough on its own
+        self.assertEqual(len(term_links(m, max_group_size=None)), 4)  # without sim, every shared term links
+        self.assertEqual(len(term_links(m, sim, similar_min=None, max_group_size=None)), 4)
 
     def test_defaults_come_from_config(self):
         m = memories(200, c_book=config.MAX_GROUP_SIZE + 1)

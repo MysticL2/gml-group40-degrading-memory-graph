@@ -1,5 +1,7 @@
 # Decisions to make about the term links
 
+> **Update.** Decisions 1 and 2 below led to a stricter rule, which is now in the graph: two memories that share only one concept are linked only if their topic similarity is at least 0.4. A shared named entity, or 2 or more shared terms, is still enough on its own. This brings the term links from 7,438 to 4,648 (Caroline: 412 to 270, and 10.4 to 7.7 links per memory overall). The reasoning and the other rules we tried are in `outputs/term_report/options_conv-26_Caroline.md`. The numbers in the rest of this file describe the earlier rule. Decisions 3 to 5 are still open, and the review in decision 1 is still needed to check the 0.4. The two pictures of Caroline (decision 6) have been redrawn.
+
 The old entity rule (matching capitalised words) has been replaced by "term" links: two memories are linked when they share a named entity or a concept (a noun). The code works and is tested, but six choices are still open and need the team.
 
 All numbers are for the 20 speakers together unless stated, and come from `outputs/term_report/report.md`. Settings are in `src/config.py`.

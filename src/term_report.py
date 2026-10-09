@@ -31,6 +31,9 @@ KINDS = ["entity", "concept", "both"]
 EXAMPLES = [("conv-26", "Caroline"), ("conv-43", "Tim"), ("conv-50", "Calvin")]  # speakers shown in section 4
 X_VALUES = [5, 10, 25]
 SAMPLE_PER_KIND = 30
+RATING_SCALE = """- **2**: really relevant. The two memories are about the same event, person, place or activity.
+- **1**: a bit relevant. They share a feeling or theme, but are about different events.
+- **0**: not relevant. They only share a word."""
 
 
 def table(header, rows):
@@ -74,11 +77,11 @@ def study(speaker):
         alone = sum(1 for pair in by_kind[k] if len(term[pair]["types"]) == 1)
         overlap[k] = (len(by_kind[k]), topic, conv, alone)
 
-    with_partner = term_links(extract(speaker, exclude_speakers=False))
+    with_partner = term_links(extract(speaker, exclude_speakers=False), sim)
     return {
         "speaker": speaker, "graph": g, "n": n, "term": term, "by_kind": by_kind, "old": len(old),
         "via_entity": len(via_entity), "via_concept": len(via_concept), "via_any": len(via_entity | via_concept),
-        "overlap": overlap, "weak": len(weak),
+        "overlap": overlap, "weak": len(weak), "sim": sim,
         "forced_only": {
             "conversation only": len(weak - in_conversation),
             "+ old entity links": len(weak - in_conversation - nodes_of(old)),
@@ -172,7 +175,7 @@ def section_5(studies):
             degrees, kinds, largest = [], Counter(), {"entity": (0, ""), "concept": (0, "")}
             for s in studies:
                 extracted = extract(s["speaker"])
-                links = term_links(extracted, concept_max_percent=x, max_group_size=cap)
+                links = term_links(extracted, s["sim"], concept_max_percent=x, max_group_size=cap)
                 degree = Counter(i for pair in links for i in pair)
                 degrees += [degree[i] for i in range(len(extracted))]
                 kinds.update(link["kind"] for link in links.values())
@@ -203,7 +206,7 @@ def write_sample(studies, path):
     with open(path, "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(["kind", "conv", "speaker", "memory_a", "memory_b", "text_a", "text_b", "shared_terms",
-                         "related_rater_1", "related_rater_2"])
+                         "rating_1", "rating_2"])  # 0, 1 or 2: see RATING_SCALE
         writer.writerows(rows)
     return Counter(row[0] for row in rows)
 
@@ -227,7 +230,7 @@ Made by `python src/term_report.py`. Numbers only: nothing here is a decision.
 Settings (all in `src/config.py`): spaCy {spacy.__version__} with `{config.SPACY_MODEL}` {load_model().meta['version']};
 entity labels {', '.join(config.ENTITY_LABELS)}; NORP {'on' if config.INCLUDE_NORP else 'off'};
 entity limit {config.ENTITY_MAX_PERCENT}% of a speaker's memories; concept in at least {config.CONCEPT_MIN_COUNT} memories and at most X = {config.CONCEPT_MAX_PERCENT}%;
-max_group_size {cap}; seed {config.SEED}. Sections 1 to 4, 6 and 7 use these settings. Section 5 varies X and the cap.
+max_group_size {cap}; a link through one shared concept needs a topic similarity of at least {config.TERM_SIMILAR_MIN}; seed {config.SEED}. Sections 1 to 4, 6 and 7 use these settings. Section 5 varies X and the cap.
 
 A term link has a kind: **entity** (the two memories share only named entities), **concept** (only nouns) or **both**.
 
@@ -267,7 +270,10 @@ Term links only, all 2,541 memories pooled. X is the concept limit. It does not 
 ## 6. Links for manual review
 
 `review_links.csv` has {sum(sampled.values())} random term links from all speakers: {', '.join(f'{sampled[k]} of kind {k}' for k in KINDS)} (seed {config.SEED}).
-Columns: both memory texts, the shared terms and the kind, plus two empty columns for two reviewers.
+Columns: both memory texts, the shared terms and the kind, plus `rating_1` and `rating_2`, one for each of two reviewers.
+Each reviewer rates every link without looking at the other's ratings:
+
+{RATING_SCALE}
 
 ## 7. Caroline's graph
 

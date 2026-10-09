@@ -4,6 +4,9 @@
            "Harry Potter" is one entity
   concept  a noun outside every name and date, as its dictionary form ("mugs" -> "mug")
 
+One shared entity is enough for a link, and so are two shared terms. Two memories that share
+only one concept must also be similar in meaning (config.TERM_SIMILAR_MIN).
+
 All settings are in config.py.
 """
 import math
@@ -95,10 +98,12 @@ def kept_terms(extracted, concept_max_percent=config.CONCEPT_MAX_PERCENT, max_gr
     return kept
 
 
-def term_links(extracted, **settings):
-    """Return {(a, b): {"terms", "kind", "weight"}} for every pair of memories sharing a kept term.
+def term_links(extracted, sim=None, similar_min=config.TERM_SIMILAR_MIN, **settings):
+    """Return {(a, b): {"terms", "kind", "weight"}} for the pairs of memories linked by a kept term.
 
     a < b are positions in the speaker's list of memories. kind is entity, concept or both.
+    sim is the matrix of topic similarities. With it, a pair that shares only one concept is
+    linked only if its similarity is at least similar_min. Without it, every shared term links.
     weight is the sum of log(N / number of memories with the term) over the shared terms,
     so a rare shared term counts for more than a common one.
     """
@@ -121,6 +126,9 @@ def term_links(extracted, **settings):
     for pair in sorted(shared):
         keys = shared[pair]
         kinds = {kind for kind, _ in keys}
+        one_concept = len(keys) == 1 and kinds == {"concept"}
+        if one_concept and sim is not None and similar_min is not None and sim[pair] < similar_min:
+            continue
         links[pair] = {
             "terms": [term for _, term in keys],
             "kind": "both" if len(kinds) == 2 else kinds.pop(),

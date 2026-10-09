@@ -19,6 +19,11 @@ ENTITY_MAX_PERCENT = 25  # ignore an entity found in more than this share of a s
 CONCEPT_MIN_COUNT = 2  # a concept must appear in at least this many memories
 CONCEPT_MAX_PERCENT = 10  # ... and in at most this share of them ("X")
 MAX_GROUP_SIZE = 12  # skip a term found in more than this many memories; None = no cap
+# Two memories that share only ONE concept are linked only if their topic similarity is at least this.
+# Sharing a named entity, or 2 or more terms, is enough on its own. Why 0.4: it has to stay below
+# TOPIC_MIN (0.5), or the rule only repeats the topic links (see outputs/term_report/options_*.md).
+# Picked from a small sample, not tuned. None = no check.
+TERM_SIMILAR_MIN = 0.4
 
 CONCEPT_STOPLIST = {
     "thing", "day", "time", "way", "lot", "year", "week", "month", "people", "person", "something",

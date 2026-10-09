@@ -2,7 +2,8 @@
 
 Two memories are linked when they are (a link can have more than one type, and keeps all of them):
   conversation  from the same session, at most CONV_WINDOW lines apart
-  term          about the same named entity or concept (see terms.py)
+  term          about the same named entity, or sharing 2 terms, or sharing 1 concept and
+                similar in meaning (see terms.py)
   topic         similar in meaning: each memory is linked to its most similar memory,
                 plus up to TOPIC_K - 1 more if they score at least TOPIC_MIN
 
@@ -78,17 +79,19 @@ def build(speaker):
         if a["session"] == b["session"] and abs(first_line(a) - first_line(b)) <= CONV_WINDOW:
             add_link(g, a["id"], b["id"], "conversation")
 
-    # term: share a named entity or a concept that is not too common
-    for (a, b), link in term_links(extract(speaker)).items():
+    # the speakers' names are removed before measuring similarity, so they don't count
+    speaker_names = f"{speaker['speaker']}|{speaker['other']}".lower()
+    texts = [re.sub(speaker_names, " ", f["text"].lower()).strip() for f in facts]
+    sim = similarity(texts)
+
+    # term: share a named entity, or 2 terms, or 1 concept and a similar meaning
+    for (a, b), link in term_links(extract(speaker), sim).items():
         a, b = facts[a]["id"], facts[b]["id"]
         add_link(g, a, b, "term", link["weight"])
         g[a][b]["terms"] = link["terms"]
         g[a][b]["term_kind"] = link["kind"]
 
-    # topic: similar meaning (the speakers' names are removed first, so they don't count as similarity)
-    speaker_names = f"{speaker['speaker']}|{speaker['other']}".lower()
-    texts = [re.sub(speaker_names, " ", f["text"].lower()).strip() for f in facts]
-    sim = similarity(texts)
+    # topic: similar meaning
     np.fill_diagonal(sim, 0)  # a memory is not similar to itself
     for a in range(len(facts)):
         closest = np.argsort(-sim[a])[:TOPIC_K]

@@ -34,6 +34,7 @@ python download_data.py
     - An *entity* is a name: a person, place, organisation, event, title or product. "Harry Potter" is one entity. Dates, numbers, languages and nationalities are not entities, and neither are the two speakers' own names. An entity found in more than 25% of a person's memories is ignored.
     - A *concept* is a noun outside every name and date, in its dictionary form ("mugs" becomes "mug"). Very general nouns ("thing", "day") are removed. A concept must appear in at least 2 and at most 10% of a person's memories.
     - Any term found in more than 12 memories is skipped, so one term cannot link a large group.
+    - A link is made when two memories share a named entity, or 2 or more terms. Sharing only one concept is enough only if the two memories are also similar in meaning (topic similarity of at least 0.4). Without this, most term links came from one ordinary word and many were weak: a photo of a yoga pose was linked to a photo of someone's mother. The value 0.4 has to stay below the topic threshold of 0.5, otherwise the rule mostly repeats the topic links. `outputs/term_report/options_conv-26_Caroline.md` compares this rule with the others we tried.
     - Each link stores the shared terms, a kind (entity, concept or both) and a weight: the sum of log(N / number of memories with the term) over the shared terms, where N is the person's number of memories [Spärck Jones, 1972].
 
     This replaces the earlier rule that matched capitalised words, which treated "Friday" and "Japanese" as names and split "Harry Potter" in two. `outputs/term_report/report.md` compares the two.
@@ -76,7 +77,7 @@ Prints the counts and saves to `outputs/`:
 
 **2. Check you have the same graph**
 
-For Caroline you should see **102 memories, 531 links: 60 conversation, 412 term, 186 topic**.
+For Caroline you should see **102 memories, 391 links: 60 conversation, 270 term, 186 topic**.
 
 **3. Term report and tests**
 ```bash
@@ -104,6 +105,7 @@ Labels are done for: Caroline.
 | `src/label_types.py` | Labels memories with `llama3` (already done for Caroline) |
 | `src/one_person.py` | Runs everything for one person, saves the graph and two pictures |
 | `src/term_report.py` | Compares the term links with the old entity rule, for all 20 people |
+| `src/term_options.py` | Tries ways to make the term links fewer and stronger, for one person. Changes nothing in the graph |
 | `tests/test_terms.py` | Tests for the term links |
 
 ## Troubleshooting
@@ -113,12 +115,13 @@ Labels are done for: Caroline.
 
 ## Known limitations so far
 - All data is synthetic (conversations and facts were made by LLMs).
-- The link settings (in `src/config.py`: 3 lines, top 3, similarity 0.5, and the term limits 25%, 10% and 12) were picked by looking at the results, not tested. Other values would give a different graph. Ideally we should tune them.
+- The link settings (in `src/config.py`: 3 lines, top 3, similarity 0.5, and the term settings 25%, 10%, 12 and similarity 0.4) were picked by looking at the results, not tested. Other values would give a different graph. Ideally we should tune them.
 - Every memory is linked to its most similar memory, even when they are only loosely related. For Caroline, 14 of 186 topic links score below 0.5.
 - Caroline's graph is one connected piece, but other people's graphs could still have small separate groups.
-- Term links are now the most common link type (7,438 over all 20 people), and 95% of them come from concepts, not entities. Many concepts are abstract nouns ("journey", "experience", "importance"). Whether such links are real associations is not checked yet: `outputs/term_report/review_links.csv` is there for two people to rate.
+- Term links are the most common link type (4,648 over all 20 people, against 4,309 topic links), and 91% of them come from concepts, not entities. 39% connect a pair that also has a topic link. Whether the rest are real associations is not checked yet: `outputs/term_report/review_links.csv` is there for two people to rate (0, 1 or 2).
+- Term links through one shared concept use the same similarity as the topic links, so the two link types are not fully independent.
+- 22% of memories have no term link. They still have topic and conversation links.
 - The limit of 12 memories per term also removes the largest real entities ("Harry Potter" for Tim, "Boston" for Calvin, both in 14 memories).
-- The two pictures of Caroline in `outputs/` were made before the term links. `python src/one_person.py` redraws them.
 - Labels are not hand checked yet. Emotional vs. verbal is the least reliable.
 - Music is rare. Most people have 0 to 5 musical memories.
 
