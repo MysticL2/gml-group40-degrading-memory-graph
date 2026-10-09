@@ -12,7 +12,7 @@ cd gml-group40-degrading-memory-graph
 conda create -n gml python=3.11 -y
 conda activate gml
 
-# 3. install everything
+# 3. install everything (includes the spaCy model en_core_web_trf, a 460 MB download)
 pip install -r requirements.txt
 
 # 4. download the dataset
@@ -30,10 +30,16 @@ python download_data.py
 
 - **Links:** the dataset has no graph, so we build one per person. Two memories are linked when they are:
   - **conversation:** from the same session, said within 3 lines of each other (the same few minutes of one chat) [Kahana, 1996]. In memory, things recalled close together tend to be associated: people move from one memory to a related one, so the order in which memories come up shows which are linked. Memories brought up together in a conversation are therefore likely connected.
-  - **entity:** about the same name or place [Anderson, 1974]. In memory, facts that share a concept (a person or a place) are connected through it. A name that appears in more than a quarter of a person's memories is ignored: the more facts a concept is linked to, the slower each of them is to recall (called the "fan effect"), so it would add many links that mean little.
+  - **term:** about the same named entity or the same concept [Anderson, 1974]. In memory, facts that share a concept are connected through it. The more facts a concept is linked to, the slower each of them is to recall (called the "fan effect"), so common terms are ignored and rare ones count for more. Found with spaCy (`src/terms.py`):
+    - An *entity* is a name: a person, place, organisation, event, title or product. "Harry Potter" is one entity. Dates, numbers, languages and nationalities are not entities, and neither are the two speakers' own names. An entity found in more than 25% of a person's memories is ignored.
+    - A *concept* is a noun outside every name and date, in its dictionary form ("mugs" becomes "mug"). Very general nouns ("thing", "day") are removed. A concept must appear in at least 2 and at most 10% of a person's memories.
+    - Any term found in more than 12 memories is skipped, so one term cannot link a large group.
+    - Each link stores the shared terms, a kind (entity, concept or both) and a weight: the sum of log(N / number of memories with the term) over the shared terms, where N is the person's number of memories [Spärck Jones, 1972].
+
+    This replaces the earlier rule that matched capitalised words, which treated "Friday" and "Japanese" as names and split "Harry Potter" in two. `outputs/term_report/report.md` compares the two.
   - **topic:** similar in meaning, measured with sentence embeddings [Reimers & Gurevych, 2019]. In memory, concepts related in meaning are connected, and thinking of one spreads activation to its neighbours, more strongly the closer they are [Collins & Loftus, 1975]. Each link therefore stores how similar the two memories are. Each memory is linked to its 3 most similar memories if they score at least 0.5, and always to its single most similar one, so no memory is left without links.
 
-  So conversation links stay inside one chat, and topic and entity links connect different chats.
+  So conversation links stay inside one chat, and topic and term links connect different chats. A pair of memories can be linked in more than one way, and the graph keeps every type on that link.
 
 - **Route labels:** each memory is labelled verbal, emotional, sensory or musical by `llama3` (via Ollama). Saved in `outputs/labels_<conv>_<person>.json`. **Don't regenerate them**, just `git pull`.
 
@@ -70,9 +76,16 @@ Prints the counts and saves to `outputs/`:
 
 **2. Check you have the same graph**
 
-For Caroline you should see **102 memories, 229 links, 186 topic links**.
+For Caroline you should see **102 memories, 531 links: 60 conversation, 412 term, 186 topic**.
 
-**3. Make labels for a new person**
+**3. Term report and tests**
+```bash
+python src/term_report.py
+python -m unittest discover tests
+```
+The report rebuilds all 20 graphs (about a minute) and writes `outputs/term_report/`: `report.md`, `review_links.csv` (90 links for manual review) and Caroline's graph with term links. Running it again gives identical files.
+
+**4. Make labels for a new person**
 
 Needs [Ollama](https://ollama.com) running with `llama3` (`ollama pull llama3`).
 ```bash
@@ -85,9 +98,13 @@ Labels are done for: Caroline.
 |---|---|
 | `download_data.py` | Downloads LoCoMo into `data/` |
 | `src/load_locomo.py` | Reads each person's facts and questions |
-| `src/build_graph.py` | Builds one person's graph (link rules and settings at the top) |
+| `src/config.py` | Every setting of the graph, in one place |
+| `src/build_graph.py` | Builds one person's graph (the link rules) |
+| `src/terms.py` | Finds the entities and concepts of each memory and the term links |
 | `src/label_types.py` | Labels memories with `llama3` (already done for Caroline) |
 | `src/one_person.py` | Runs everything for one person, saves the graph and two pictures |
+| `src/term_report.py` | Compares the term links with the old entity rule, for all 20 people |
+| `tests/test_terms.py` | Tests for the term links |
 
 ## Troubleshooting
 - **Warnings about symlinks or `HF_TOKEN`** (Windows): harmless, ignore them.
@@ -96,10 +113,12 @@ Labels are done for: Caroline.
 
 ## Known limitations so far
 - All data is synthetic (conversations and facts were made by LLMs).
-- The link settings (at the top of `src/build_graph.py`: 3 lines, top 3, similarity 0.5) were picked by looking at the results, not tested. Other values would give a different graph. Ideally we should tune them.
+- The link settings (in `src/config.py`: 3 lines, top 3, similarity 0.5, and the term limits 25%, 10% and 12) were picked by looking at the results, not tested. Other values would give a different graph. Ideally we should tune them.
 - Every memory is linked to its most similar memory, even when they are only loosely related. For Caroline, 14 of 186 topic links score below 0.5.
 - Caroline's graph is one connected piece, but other people's graphs could still have small separate groups.
-- The entity rule finds very few links (3 for Caroline).
+- Term links are now the most common link type (7,438 over all 20 people), and 95% of them come from concepts, not entities. Many concepts are abstract nouns ("journey", "experience", "importance"). Whether such links are real associations is not checked yet: `outputs/term_report/review_links.csv` is there for two people to rate.
+- The limit of 12 memories per term also removes the largest real entities ("Harry Potter" for Tim, "Boston" for Calvin, both in 14 memories).
+- The two pictures of Caroline in `outputs/` were made before the term links. `python src/one_person.py` redraws them.
 - Labels are not hand checked yet. Emotional vs. verbal is the least reliable.
 - Music is rare. Most people have 0 to 5 musical memories.
 
@@ -109,3 +128,4 @@ Labels are done for: Caroline.
 - Kahana, M. J. (1996). Associative retrieval processes in free recall. *Memory & Cognition*, 24(1), 103–109.
 - Maharana, A., Lee, D.-H., Tulyakov, S., Bansal, M., Barbieri, F., & Fang, Y. (2024). Evaluating very long-term conversational memory of LLM agents. *ACL 2024*.
 - Reimers, N., & Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *EMNLP-IJCNLP 2019*.
+- Spärck Jones, K. (1972). A statistical interpretation of term specificity and its application in retrieval. *Journal of Documentation*, 28(1), 11–21.
