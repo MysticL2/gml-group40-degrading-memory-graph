@@ -4,6 +4,10 @@ data/*.json
 # Graph files: rebuilt with src/one_person.py
 outputs/conv-*.json
 
+# Reports: rebuilt with the scripts in analysis/. Only the links we rate by hand are kept.
+outputs/term_report/*
+!outputs/term_report/review_links.csv
+
 # Python cache, created automatically
 __pycache__/
 

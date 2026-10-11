@@ -20,7 +20,8 @@ from build_graph import EDGE_TYPES, attempts, build
 from load_locomo import find_person
 
 ROUTE_TYPES = ["verbal", "emotional", "sensory", "musical"]
-LINK_COLORS = {"conversation": "#4477AA", "entity": "#EE6677", "topic": "#228833"}
+LINK_COLORS = {"conversation": "#4477AA", "term": "#AA3377", "topic": "#228833"}
+LINK_WIDTHS = {"conversation": 3.4, "term": 1.6, "topic": 0.7}  # wide below, thin on top, so a link with several types shows each colour
 LABEL_COLORS = {"verbal": "#9AA0A6", "emotional": "#D55E00", "sensory": "#0072B2", "musical": "#009E73"}
 
 
@@ -47,6 +48,9 @@ def summary(g, att, labels):
     for t in EDGE_TYPES:
         count = sum(1 for _, _, d in g.edges(data=True) if t in d["types"])
         print(f"  {t:<13}{count}")
+    kinds = Counter(d["term_kind"] for _, _, d in g.edges(data=True) if "term_kind" in d)
+    print(f"Term links by kind:      entity {kinds['entity']}, concept {kinds['concept']}, both {kinds['both']}")
+    print(f"Links with several types: {sum(1 for _, _, d in g.edges(data=True) if len(d['types']) > 1)}")
 
     if labels:
         counts = Counter(l for i in g for l in labels.get(i, []))
@@ -66,7 +70,7 @@ def save(g, att, labels, path):
         "conv": g.graph["conv"],
         "speaker": g.graph["speaker"],
         "nodes": [{"id": i, **d, "route_types": labels.get(i, [])} for i, d in g.nodes(data=True)],
-        "edges": [{"source": a, "target": b, "types": d["types"]} for a, b, d in g.edges(data=True)],
+        "edges": [{"source": a, "target": b, **d} for a, b, d in g.edges(data=True)],  # types, and terms + term_kind on term links
         "attempts": att,
     }
     with open(path, "w", encoding="utf-8") as f:
@@ -77,12 +81,14 @@ def draw_links(g, pos, path):
     """Picture 1: links coloured by type, memories coloured by session."""
     plt.figure(figsize=(9, 7))
     for t in EDGE_TYPES:
-        edges = [(a, b) for a, b, d in g.edges(data=True) if list(d["types"])[0] == t]
-        nx.draw_networkx_edges(g, pos, edgelist=edges, edge_color=LINK_COLORS[t], width=1.2, alpha=0.7, label=t)
+        edges = [(a, b) for a, b, d in g.edges(data=True) if t in d["types"]]
+        nx.draw_networkx_edges(g, pos, edgelist=edges, edge_color=LINK_COLORS[t], width=LINK_WIDTHS[t],
+                               label=f"{t} ({len(edges)})")
     sessions = [g.nodes[i]["session"] for i in g]
     dots = nx.draw_networkx_nodes(g, pos, node_size=45, node_color=sessions, cmap="viridis")
     plt.colorbar(dots, label="session (earlier to later)", shrink=0.7)
-    plt.legend(title="link type (first type shown)", loc="upper left", frameon=False)
+    plt.legend(title="link type (a link with several types shows each colour)", loc="upper center",
+               bbox_to_anchor=(0.5, 0.0), ncol=len(EDGE_TYPES), frameon=False)  # below the plot, clear of the memories
     plt.title(f"Memory graph: {g.graph['speaker']}, {g.number_of_nodes()} memories, {g.number_of_edges()} links")
     finish(path)
 
