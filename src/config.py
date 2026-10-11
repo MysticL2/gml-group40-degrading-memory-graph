@@ -38,7 +38,3 @@ CALENDAR_WORDS = {
     "january", "february", "march", "april", "may", "june", "july", "august", "september",
     "october", "november", "december",
 }
-
-# old capitalised-word entity rule: kept only for the comparison in the term report
-OLD_ENTITY_MAX_SHARE = 0.25
-OLD_NOT_NAMES = {"The", "She", "Her", "His", "They", "Their", "This", "That", "After", "When"}

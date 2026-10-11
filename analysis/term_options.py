@@ -1,8 +1,8 @@
 """Compare ways to make the term links fewer and stronger, for one speaker. Nothing here changes the graph.
 
 Run from the main folder:
-    python src/term_options.py                 (Caroline)
-    python src/term_options.py Calvin
+    python analysis/term_options.py                 (Caroline)
+    python analysis/term_options.py Calvin
 Writes outputs/term_report/options_<conv>_<speaker>.md
 
 "Any shared term" links two memories as soon as they share one kept term. The rules below start from it:
@@ -15,14 +15,14 @@ Writes outputs/term_report/options_<conv>_<speaker>.md
 """
 import os
 import random
-import re
 import sys
 from collections import Counter
 
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 import config
-from build_graph import build, similarity
+from build_graph import build, cosines
 from load_locomo import find_person, load
+from term_report import table
 from terms import extract, term_links
 
 TOP_LINKS = 3
@@ -52,12 +52,6 @@ def generic_words(speakers):
         counts = Counter(c for _, concepts in extract(sp) for c in concepts)
         used_by.update(c for c, n in counts.items() if n >= 2)
     return {c for c, n in used_by.items() if n >= GENERIC_MIN_SPEAKERS}
-
-
-def cosines(speaker):
-    """Topic similarity between every pair of memories, with the same text cleaning as build()."""
-    names = f"{speaker['speaker']}|{speaker['other']}".lower()
-    return similarity([re.sub(names, " ", f["text"].lower()).strip() for f in speaker["facts"]])
 
 
 def topic_and_conversation(speaker):
@@ -109,11 +103,6 @@ def measure(speaker, links):
     return {"n": n, "term": len(links), "entity": kinds["entity"] + kinds["both"], "concept": kinds["concept"],
             "also_topic": len(set(links) & topic), "new": len(set(links) - other),
             "all": len(other | set(links)), "no_term": n - len(linked), "max_degree": max(degree.values())}
-
-
-def table(header, rows):
-    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
-    return "\n".join(lines + ["| " + " | ".join(str(c) for c in row) + " |" for row in rows])
 
 
 def counts_table(stats):
@@ -181,7 +170,7 @@ if __name__ == "__main__":
 
     report = f"""# Rules for fewer, stronger term links: {person['speaker']} ({person['conv']})
 
-Made by `python src/term_options.py {person['speaker']}`. Numbers only. Nothing here changes the graph.
+Made by `python analysis/term_options.py {person['speaker']}`. Numbers only. Nothing here changes the graph.
 
 "Any shared term" links two memories as soon as they share one kept term (`src/config.py`: X = {config.CONCEPT_MAX_PERCENT}%, cap {config.MAX_GROUP_SIZE}). It made the graph too dense, and many links through one ordinary word were weak. Each rule below starts from it.
 
