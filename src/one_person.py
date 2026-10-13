@@ -43,6 +43,7 @@ def summary(g, att, labels):
     print(f"Links (edges):           {m}")
     print(f"Links per memory:        average {2 * m / n:.1f}, highest {max(degrees)}, lowest {min(degrees)}")
     print(f"Separate pieces:         {nx.number_connected_components(g)} (largest holds {100 * largest / n:.0f}% of memories)")
+    print(f"Memories with no links:  {sum(1 for d in degrees if d == 0)}")
 
     print("Links by type:")
     for t in EDGE_TYPES:
