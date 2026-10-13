@@ -22,6 +22,9 @@ def load(path="data/locomo10.json"):
     speakers = []
     for conv in data:
         names = [conv["conversation"]["speaker_a"], conv["conversation"]["speaker_b"]]
+        # session number -> when it took place, e.g. 1 -> "1:56 pm on 8 May, 2023"
+        dates = {int(re.search(r"\d+", key).group()): value
+                 for key, value in conv["conversation"].items() if key.endswith("_date_time")}
 
         questions = []
         for q in conv["qa"]:
@@ -50,6 +53,7 @@ def load(path="data/locomo10.json"):
                 "other": other,
                 "facts": facts,
                 "questions": questions,
+                "dates": dates,
             })
     return speakers
 
