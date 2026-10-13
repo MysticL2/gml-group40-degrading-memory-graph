@@ -33,19 +33,20 @@ def add_link(g, a, b, kind, weight=1.0):
         g.add_edge(a, b, types={kind: weight})
 
 
-def similarity(texts):
-    """Return a matrix with the similarity (about 0 to 1) between every pair of texts."""
+def embeddings(speaker):
+    """One vector (384 numbers) per memory of one speaker. The speakers' names are removed first, so they don't count."""
     global model
     if model is None:
         model = SentenceTransformer(TOPIC_MODEL)
-    vectors = model.encode(texts, normalize_embeddings=True, show_progress_bar=False)
-    return vectors @ vectors.T
+    names = f"{speaker['speaker']}|{speaker['other']}".lower()
+    texts = [re.sub(names, " ", f["text"].lower()).strip() for f in speaker["facts"]]
+    return model.encode(texts, normalize_embeddings=True, show_progress_bar=False)
 
 
 def cosines(speaker):
-    """Similarity between every pair of one speaker's memories. The speakers' names are removed first, so they don't count."""
-    names = f"{speaker['speaker']}|{speaker['other']}".lower()
-    return similarity([re.sub(names, " ", f["text"].lower()).strip() for f in speaker["facts"]])
+    """Similarity between every pair of one speaker's memories."""
+    vectors = embeddings(speaker)
+    return vectors @ vectors.T
 
 
 def build(speaker):
