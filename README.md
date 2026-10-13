@@ -38,7 +38,7 @@ python download_data.py
     - Each link stores the shared terms, a kind (entity, concept or both) and a weight: the sum of log(N / number of memories with the term) over the shared terms, where N is the person's number of memories [Spärck Jones, 1972].
 
     Why these rules and settings, and what we tried before: see [DECISIONS.md](DECISIONS.md).
-  - **topic:** similar in meaning, measured with sentence embeddings [Reimers & Gurevych, 2019]. In memory, concepts related in meaning are connected, and thinking of one spreads activation to its neighbours, more strongly the closer they are [Collins & Loftus, 1975]. Each link therefore stores how similar the two memories are. Each memory is linked to its 3 most similar memories if they score at least 0.5, and always to its single most similar one, so no memory is left without links.
+  - **topic:** similar in meaning, measured with sentence embeddings [Reimers & Gurevych, 2019]. In memory, concepts related in meaning are connected, and thinking of one spreads activation to its neighbours, more strongly the closer they are [Collins & Loftus, 1975]. Each link therefore stores how similar the two memories are. Each memory is linked to its 3 most similar memories if they score at least 0.5. A memory with no link of any type stays in the graph on its own.
 
   So conversation links stay inside one chat, and topic and term links connect different chats. A pair of memories can be linked in more than one way, and the graph keeps every type on that link.
 
@@ -77,7 +77,7 @@ Prints the counts and saves to `outputs/`:
 
 **2. Check you have the same graph**
 
-For Caroline you should see **102 memories, 391 links: 60 conversation, 270 term, 186 topic**.
+For Caroline you should see **102 memories, 382 links: 60 conversation, 270 term, 172 topic**.
 
 **3. Run the tests**
 ```bash
@@ -128,8 +128,7 @@ Labels are done for: Caroline.
 ## Known limitations so far
 - All data is synthetic (conversations and facts were made by LLMs).
 - The link settings in `src/config.py` were picked by looking at the results, not tested. Other values would give a different graph. Ideally we should tune them.
-- Every memory is linked to its most similar memory, even when they are only loosely related. For Caroline, 14 of 186 topic links score below 0.5.
-- Caroline's graph is one connected piece, but other people's graphs could still have small separate groups.
+- Some memories have no links. This is fine: the model still sees their text and answers.
 - Most term links come from ordinary nouns, not names, and we have not checked by hand whether they are good. This and the other open questions are in [DECISIONS.md](DECISIONS.md).
 - Labels are not hand checked yet. Emotional vs. verbal is the least reliable.
 - Music is rare. Most people have 0 to 5 musical memories.

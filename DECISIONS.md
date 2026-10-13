@@ -6,6 +6,10 @@ The numbers here are for all 20 people unless stated. To get them again, or for 
 
 ## Decided
 
+### No forced topic link
+Earlier, every memory was always linked to its most similar memory, even below 0.5.
+We dropped this after talking to the lecturer: memories with no links are fine.
+
 ### Term links replace the old name matching
 - The first rule linked memories that shared a capitalised word. It treated "Friday" and "Japanese" as names and split "Harry Potter" in two.
 - Now spaCy finds the names (entities), and nouns outside names are concepts. Both are "terms".
@@ -77,11 +81,8 @@ Now both speakers' names are left out. Allowing the partner's name would add 177
 ### 4. Abstract nouns
 Words such as "journey", "experience" and "importance" are still concepts. The ratings will show whether to add them to the stoplist.
 
-### 5. The forced "most similar" topic link
-Every memory is linked to its most similar memory, even below 0.5. For 80 memories, forced links are the only links they have. Ideas so far: replace it with a link to the nearest memory in the same session, or allow memories with no links.
-
-### 6. Settings are not tuned
+### 5. Settings are not tuned
 The conversation window (3 lines), topic links (top 3, 0.5) and term settings (25%, 10%, 12, 0.4) were picked by looking at results.
 
-### 7. Term and topic links are not independent
+### 6. Term and topic links are not independent
 A term link through one concept uses the same similarity as the topic links. This weakens any comparison of "do link types matter".
