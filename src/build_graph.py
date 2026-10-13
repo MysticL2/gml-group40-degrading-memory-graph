@@ -4,8 +4,8 @@ Two memories are linked when they are (a link can have more than one type, and k
   conversation  from the same session, at most CONV_WINDOW lines apart
   term          about the same named entity, or sharing 2 terms, or sharing 1 concept and
                 similar in meaning (see terms.py)
-  topic         similar in meaning: each memory is linked to its most similar memory,
-                plus up to TOPIC_K - 1 more if they score at least TOPIC_MIN
+  topic         similar in meaning: each memory is linked to its TOPIC_K most similar
+                memories, if they score at least TOPIC_MIN
 
 All settings are in config.py so the group can change them and re-run.
 """
@@ -72,8 +72,8 @@ def build(speaker):
     np.fill_diagonal(sim, 0)  # a memory is not similar to itself
     for a in range(len(facts)):
         closest = np.argsort(-sim[a])[:TOPIC_K]
-        for rank, b in enumerate(closest):
-            if rank == 0 or sim[a, b] >= TOPIC_MIN:  # always keep the most similar one
+        for b in closest:
+            if sim[a, b] >= TOPIC_MIN:
                 add_link(g, facts[a]["id"], facts[b]["id"], "topic", round(float(sim[a, b]), 3))
     return g
 
