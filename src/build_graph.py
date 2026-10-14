@@ -80,7 +80,8 @@ def build(speaker):
 
 
 def attempts(speaker):
-    """Match each dataset question to the memories it points to (by their "D1:3" pointers)."""
+    """Match each dataset question to the memories it points to (by their "D1:3" pointers).
+    Skips trick questions (category 5) and questions that only name the other speaker."""
     memories_at = {}  # pointer -> ids of the memories with that pointer
     for f in speaker["facts"]:
         for t in f["turns"]:
@@ -88,6 +89,10 @@ def attempts(speaker):
 
     out = []
     for q in speaker["questions"]:
+        if q["category"] == 5:  # adversarial: asks about the wrong person on purpose
+            continue
+        if speaker["other"] in q["question"] and speaker["speaker"] not in q["question"]:
+            continue  # about the other speaker
         targets = set()
         for t in q["turns"]:
             targets.update(memories_at.get(t, []))
