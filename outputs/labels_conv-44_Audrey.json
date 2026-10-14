@@ -1,0 +1,458 @@
+{
+ "0": [
+  "sensory"
+ ],
+ "1": [
+  "verbal"
+ ],
+ "2": [
+  "sensory"
+ ],
+ "3": [
+  "verbal"
+ ],
+ "4": [
+  "verbal"
+ ],
+ "5": [
+  "sensory"
+ ],
+ "6": [
+  "verbal"
+ ],
+ "7": [
+  "verbal"
+ ],
+ "8": [
+  "sensory"
+ ],
+ "9": [
+  "verbal"
+ ],
+ "10": [
+  "verbal"
+ ],
+ "11": [
+  "sensory"
+ ],
+ "12": [
+  "verbal"
+ ],
+ "13": [
+  "sensory"
+ ],
+ "14": [
+  "sensory"
+ ],
+ "15": [
+  "verbal"
+ ],
+ "16": [
+  "sensory"
+ ],
+ "17": [
+  "sensory"
+ ],
+ "18": [
+  "sensory"
+ ],
+ "19": [
+  "sensory"
+ ],
+ "20": [
+  "verbal"
+ ],
+ "21": [
+  "sensory"
+ ],
+ "22": [
+  "verbal"
+ ],
+ "23": [
+  "sensory"
+ ],
+ "24": [
+  "sensory"
+ ],
+ "25": [
+  "verbal"
+ ],
+ "26": [
+  "verbal"
+ ],
+ "27": [
+  "verbal"
+ ],
+ "28": [
+  "verbal"
+ ],
+ "29": [
+  "verbal"
+ ],
+ "30": [
+  "sensory"
+ ],
+ "31": [
+  "verbal"
+ ],
+ "32": [
+  "verbal"
+ ],
+ "33": [
+  "verbal"
+ ],
+ "34": [
+  "sensory"
+ ],
+ "35": [
+  "sensory"
+ ],
+ "36": [
+  "emotional"
+ ],
+ "37": [
+  "verbal"
+ ],
+ "38": [
+  "sensory"
+ ],
+ "39": [
+  "verbal"
+ ],
+ "40": [
+  "sensory"
+ ],
+ "41": [
+  "sensory"
+ ],
+ "42": [
+  "verbal"
+ ],
+ "43": [
+  "sensory"
+ ],
+ "44": [
+  "sensory"
+ ],
+ "45": [
+  "sensory"
+ ],
+ "46": [
+  "verbal"
+ ],
+ "47": [
+  "sensory"
+ ],
+ "48": [
+  "verbal"
+ ],
+ "49": [
+  "verbal"
+ ],
+ "50": [
+  "sensory"
+ ],
+ "51": [
+  "verbal"
+ ],
+ "52": [
+  "sensory"
+ ],
+ "53": [
+  "verbal"
+ ],
+ "54": [
+  "musical"
+ ],
+ "55": [
+  "sensory"
+ ],
+ "56": [
+  "verbal"
+ ],
+ "57": [
+  "sensory"
+ ],
+ "58": [
+  "verbal"
+ ],
+ "59": [
+  "verbal"
+ ],
+ "60": [
+  "verbal"
+ ],
+ "61": [
+  "verbal"
+ ],
+ "62": [
+  "sensory"
+ ],
+ "63": [
+  "verbal"
+ ],
+ "64": [
+  "verbal"
+ ],
+ "65": [
+  "verbal"
+ ],
+ "66": [
+  "verbal"
+ ],
+ "67": [
+  "verbal"
+ ],
+ "68": [
+  "sensory"
+ ],
+ "69": [
+  "sensory"
+ ],
+ "70": [
+  "verbal"
+ ],
+ "71": [
+  "sensory"
+ ],
+ "72": [
+  "sensory"
+ ],
+ "73": [
+  "sensory"
+ ],
+ "74": [
+  "verbal"
+ ],
+ "75": [
+  "verbal"
+ ],
+ "76": [
+  "verbal"
+ ],
+ "77": [
+  "emotional"
+ ],
+ "78": [
+  "verbal"
+ ],
+ "79": [
+  "sensory"
+ ],
+ "80": [
+  "sensory"
+ ],
+ "81": [
+  "verbal"
+ ],
+ "82": [
+  "verbal"
+ ],
+ "83": [
+  "verbal"
+ ],
+ "84": [
+  "emotional"
+ ],
+ "85": [
+  "verbal"
+ ],
+ "86": [
+  "verbal"
+ ],
+ "87": [
+  "verbal"
+ ],
+ "88": [
+  "verbal"
+ ],
+ "89": [
+  "verbal"
+ ],
+ "90": [
+  "verbal"
+ ],
+ "91": [
+  "verbal"
+ ],
+ "92": [
+  "verbal"
+ ],
+ "93": [
+  "emotional"
+ ],
+ "94": [
+  "verbal"
+ ],
+ "95": [
+  "sensory"
+ ],
+ "96": [
+  "verbal"
+ ],
+ "97": [
+  "emotional"
+ ],
+ "98": [
+  "sensory"
+ ],
+ "99": [
+  "verbal"
+ ],
+ "100": [
+  "verbal"
+ ],
+ "101": [
+  "sensory"
+ ],
+ "102": [
+  "sensory"
+ ],
+ "103": [
+  "verbal"
+ ],
+ "104": [
+  "sensory"
+ ],
+ "105": [
+  "verbal"
+ ],
+ "106": [
+  "verbal"
+ ],
+ "107": [
+  "emotional"
+ ],
+ "108": [
+  "verbal"
+ ],
+ "109": [
+  "verbal"
+ ],
+ "110": [
+  "verbal"
+ ],
+ "111": [
+  "verbal"
+ ],
+ "112": [
+  "verbal"
+ ],
+ "113": [
+  "sensory"
+ ],
+ "114": [
+  "verbal"
+ ],
+ "115": [
+  "verbal"
+ ],
+ "116": [
+  "emotional"
+ ],
+ "117": [
+  "verbal"
+ ],
+ "118": [
+  "verbal"
+ ],
+ "119": [
+  "verbal"
+ ],
+ "120": [
+  "verbal"
+ ],
+ "121": [
+  "verbal"
+ ],
+ "122": [
+  "sensory"
+ ],
+ "123": [
+  "sensory"
+ ],
+ "124": [
+  "sensory"
+ ],
+ "125": [
+  "sensory"
+ ],
+ "126": [
+  "emotional"
+ ],
+ "127": [
+  "emotional"
+ ],
+ "128": [
+  "verbal"
+ ],
+ "129": [
+  "verbal"
+ ],
+ "130": [
+  "sensory"
+ ],
+ "131": [
+  "verbal"
+ ],
+ "132": [
+  "verbal"
+ ],
+ "133": [
+  "verbal"
+ ],
+ "134": [
+  "sensory"
+ ],
+ "135": [
+  "verbal"
+ ],
+ "136": [
+  "verbal"
+ ],
+ "137": [
+  "verbal"
+ ],
+ "138": [
+  "verbal"
+ ],
+ "139": [
+  "sensory"
+ ],
+ "140": [
+  "sensory"
+ ],
+ "141": [
+  "verbal"
+ ],
+ "142": [
+  "verbal"
+ ],
+ "143": [
+  "sensory"
+ ],
+ "144": [
+  "verbal"
+ ],
+ "145": [
+  "sensory"
+ ],
+ "146": [
+  "sensory"
+ ],
+ "147": [
+  "emotional"
+ ],
+ "148": [
+  "verbal"
+ ],
+ "149": [
+  "verbal"
+ ],
+ "150": [
+  "emotional"
+ ],
+ "151": [
+  "verbal"
+ ]
+}

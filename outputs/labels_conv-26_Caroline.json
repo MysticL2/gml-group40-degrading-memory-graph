@@ -1,9 +1,9 @@
 {
  "0": [
-  "emotional"
+  "verbal"
  ],
  "1": [
-  "emotional"
+  "verbal"
  ],
  "2": [
   "verbal"
@@ -15,10 +15,10 @@
   "verbal"
  ],
  "5": [
-  "emotional"
+  "verbal"
  ],
  "6": [
-  "emotional"
+  "verbal"
  ],
  "7": [
   "verbal"
@@ -30,7 +30,7 @@
   "verbal"
  ],
  "10": [
-  "emotional"
+  "verbal"
  ],
  "11": [
   "verbal"
@@ -51,10 +51,10 @@
   "verbal"
  ],
  "17": [
-  "emotional"
+  "verbal"
  ],
  "18": [
-  "emotional"
+  "verbal"
  ],
  "19": [
   "emotional"
@@ -72,7 +72,7 @@
   "verbal"
  ],
  "24": [
-  "emotional"
+  "verbal"
  ],
  "25": [
   "sensory"
@@ -81,7 +81,7 @@
   "verbal"
  ],
  "27": [
-  "emotional"
+  "verbal"
  ],
  "28": [
   "emotional"
@@ -120,7 +120,7 @@
   "verbal"
  ],
  "40": [
-  "emotional"
+  "verbal"
  ],
  "41": [
   "sensory"
@@ -138,7 +138,7 @@
   "verbal"
  ],
  "46": [
-  "sensory"
+  "emotional"
  ],
  "47": [
   "emotional"
@@ -150,16 +150,16 @@
   "verbal"
  ],
  "50": [
-  "emotional"
+  "verbal"
  ],
  "51": [
-  "emotional"
+  "verbal"
  ],
  "52": [
   "verbal"
  ],
  "53": [
-  "emotional"
+  "sensory"
  ],
  "54": [
   "verbal"
@@ -189,7 +189,7 @@
   "sensory"
  ],
  "63": [
-  "sensory"
+  "verbal"
  ],
  "64": [
   "verbal"
@@ -198,13 +198,13 @@
   "verbal"
  ],
  "66": [
-  "sensory"
+  "verbal"
  ],
  "67": [
   "sensory"
  ],
  "68": [
-  "emotional"
+  "verbal"
  ],
  "69": [
   "sensory"
@@ -219,7 +219,7 @@
   "verbal"
  ],
  "73": [
-  "emotional"
+  "verbal"
  ],
  "74": [
   "emotional"
@@ -246,10 +246,10 @@
   "verbal"
  ],
  "82": [
-  "sensory"
+  "verbal"
  ],
  "83": [
-  "emotional"
+  "verbal"
  ],
  "84": [
   "sensory"
@@ -267,10 +267,10 @@
   "verbal"
  ],
  "89": [
-  "emotional"
+  "verbal"
  ],
  "90": [
-  "emotional"
+  "verbal"
  ],
  "91": [
   "emotional"
@@ -285,22 +285,22 @@
   "verbal"
  ],
  "95": [
-  "emotional"
+  "verbal"
  ],
  "96": [
-  "emotional"
+  "verbal"
  ],
  "97": [
   "verbal"
  ],
  "98": [
-  "emotional"
+  "verbal"
  ],
  "99": [
-  "emotional"
+  "verbal"
  ],
  "100": [
-  "emotional"
+  "verbal"
  ],
  "101": [
   "verbal"
