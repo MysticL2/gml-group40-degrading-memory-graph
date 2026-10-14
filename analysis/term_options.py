@@ -1,8 +1,8 @@
 """Compare ways to make the term links fewer and stronger, for one speaker. Nothing here changes the graph.
 
 Run from the main folder:
-    python analysis/term_options.py                 (Caroline)
-    python analysis/term_options.py Calvin
+    python analysis/term_options.py                 (Calvin)
+    python analysis/term_options.py Caroline
 Writes outputs/term_report/options_<conv>_<speaker>.md
 
 "Any shared term" links two memories as soon as they share one kept term. The rules below start from it:
@@ -141,7 +141,7 @@ def mark(pair, by_option):
 
 
 if __name__ == "__main__":
-    name = sys.argv[1] if len(sys.argv) > 1 else "Caroline"
+    name = sys.argv[1] if len(sys.argv) > 1 else "Calvin"
     conv = sys.argv[2] if len(sys.argv) > 2 else None
     person = find_person(name, conv)
     speakers = load()

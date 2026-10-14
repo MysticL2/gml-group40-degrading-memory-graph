@@ -104,7 +104,7 @@ def attempts(speaker):
 if __name__ == "__main__":
     from load_locomo import find_person
 
-    person = find_person("Caroline")
+    person = find_person("Calvin")
     g = build(person)
     print(person["speaker"], ":", g.number_of_nodes(), "memories,", g.number_of_edges(), "links")
     for kind in EDGE_TYPES:

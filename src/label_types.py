@@ -1,7 +1,7 @@
 """Give each memory of one speaker one label (verbal, emotional, sensory or musical), using a local LLM (Ollama).
 
 Run from the main folder (Ollama must be running):
-    python src/label_types.py                 (Caroline)
+    python src/label_types.py                 (Calvin)
     python src/label_types.py Melanie
     python src/label_types.py John conv-41
 Saves outputs/labels_qwen3/<conv>_<speaker>.json. Memories already in that file are skipped,
@@ -77,7 +77,7 @@ def ask_label(text):
 
 
 if __name__ == "__main__":
-    name = sys.argv[1] if len(sys.argv) > 1 else "Caroline"
+    name = sys.argv[1] if len(sys.argv) > 1 else "Calvin"
     conv = sys.argv[2] if len(sys.argv) > 2 else None
     person = find_person(name, conv)
 

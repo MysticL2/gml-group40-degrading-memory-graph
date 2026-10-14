@@ -1,7 +1,7 @@
 """Build, summarise, save and draw the memory graph of one speaker.
 
 Run from the main folder:
-    python src/one_person.py                 (Caroline)
+    python src/one_person.py                 (Calvin)
     python src/one_person.py Melanie
     python src/one_person.py John conv-41    (the name John appears in three conversations)
 Saves outputs/<conv>_<speaker>.json, and the pictures outputs/figures/<conv>_<speaker>.png and,
@@ -116,7 +116,7 @@ def finish(path):
 
 
 if __name__ == "__main__":
-    name = sys.argv[1] if len(sys.argv) > 1 else "Caroline"
+    name = sys.argv[1] if len(sys.argv) > 1 else "Calvin"
     conv = sys.argv[2] if len(sys.argv) > 2 else None
     person = find_person(name, conv)
 
