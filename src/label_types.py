@@ -4,7 +4,7 @@ Run from the main folder (Ollama must be running):
     python src/label_types.py                 (Caroline)
     python src/label_types.py Melanie
     python src/label_types.py John conv-41
-Saves outputs/labels_<conv>_<speaker>.json. Memories already in that file are skipped,
+Saves outputs/labels_qwen3/<conv>_<speaker>.json. Memories already in that file are skipped,
 so you can stop and restart.
 """
 import json
@@ -81,8 +81,8 @@ if __name__ == "__main__":
     conv = sys.argv[2] if len(sys.argv) > 2 else None
     person = find_person(name, conv)
 
-    os.makedirs("outputs", exist_ok=True)
-    path = os.path.join("outputs", f"labels_{person['conv']}_{person['speaker']}.json")
+    os.makedirs(os.path.join("outputs", "labels_qwen3"), exist_ok=True)
+    path = os.path.join("outputs", "labels_qwen3", f"{person['conv']}_{person['speaker']}.json")
     labels = {}
     if os.path.exists(path):  # continue where a previous run stopped
         with open(path) as f:

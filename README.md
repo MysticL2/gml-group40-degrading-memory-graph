@@ -42,7 +42,7 @@ python download_data.py
 
   So conversation links stay inside one chat, and topic and term links connect different chats. A pair of memories can be linked in more than one way, and the graph keeps every type on that link.
 
-- **Route labels:** each memory is labelled verbal, emotional, sensory or musical by `llama3` (via Ollama). Saved in `outputs/labels_<conv>_<person>.json`. **Don't regenerate them**, just `git pull`.
+- **Route labels:** each memory is labelled verbal, emotional, sensory or musical by `qwen3:8b` (via Ollama). Saved in `outputs/labels_qwen3/<conv>_<person>.json`. The older `llama3` labels (Caroline only) are in `outputs/labels_llama3/`. **Don't regenerate them**, just `git pull`.
 
     **Why:** an LLM can give slightly different labels on another computer, and everyone must use the same labels.
 
@@ -72,8 +72,8 @@ python src/one_person.py John conv-41
 
 Prints the counts and saves to `outputs/`:
 - `<conv>_<person>.json`: the graph (memories, links, labels, questions). Not committed: this command makes it.
-- `<conv>_<person>.png`: links coloured by type
-- `<conv>_<person>_labels.png`: memories coloured by route label
+- `figures/<conv>_<person>.png`: links coloured by type
+- `figures/<conv>_<person>_labels.png`: memories coloured by route label
 
 **2. Check you have the same graph**
 
@@ -99,11 +99,11 @@ Both rebuild all 20 graphs (about a minute each) and write to `outputs/term_repo
 
 **6. Make labels for a new person**
 
-Needs [Ollama](https://ollama.com) running with `llama3` (`ollama pull llama3`).
+Needs [Ollama](https://ollama.com) running with `qwen3:8b` (`ollama pull qwen3:8b`).
 ```bash
 python src/label_types.py Melanie
 ```
-Labels are done for: Caroline.
+Labels are done for all 20 people.
 
 ## Code overview
 | File | What it does |
@@ -113,11 +113,12 @@ Labels are done for: Caroline.
 | `src/config.py` | Every setting of the graph, in one place |
 | `src/build_graph.py` | Builds one person's graph (the link rules) |
 | `src/terms.py` | Finds the entities and concepts of each memory and the term links |
-| `src/label_types.py` | Labels memories with `llama3` (already done for Caroline) |
+| `src/label_types.py` | Labels memories with `qwen3:8b` (already done for all 20) |
 | `src/one_person.py` | Runs everything for one person, saves the graph and two pictures |
 | `tests/test_terms.py` | Tests for the term links |
 | `analysis/term_report.py` | Numbers about the term links for all 20 people. Changes nothing in the graph |
 | `analysis/term_options.py` | Compares the link rules we tried, for one person. Changes nothing in the graph |
+| `analysis/label_spread.py` | How evenly each person's memories are spread over the 4 route labels |
 | `DECISIONS.md` | What we decided and what is still open |
 
 ## Troubleshooting
