@@ -1,11 +1,11 @@
 """Build, summarise, save and draw the memory graph of one speaker.
 
 Run from the main folder:
-    python src/one_person.py                 (Caroline)
+    python src/one_person.py                 (Calvin)
     python src/one_person.py Melanie
     python src/one_person.py John conv-41    (the name John appears in three conversations)
-Outputs go to outputs/: <conv>_<speaker>.json, <conv>_<speaker>.png and, if labels exist,
-<conv>_<speaker>_labels.png
+Saves outputs/<conv>_<speaker>.json, and the pictures outputs/figures/<conv>_<speaker>.png and,
+if labels exist, outputs/figures/<conv>_<speaker>_labels.png
 """
 import json
 import os
@@ -27,7 +27,7 @@ LABEL_COLORS = {"verbal": "#9AA0A6", "emotional": "#D55E00", "sensory": "#0072B2
 
 def load_labels(person):
     """Read the labels made by label_types.py, or {} if there are none yet."""
-    path = os.path.join("outputs", f"labels_{person['conv']}_{person['speaker']}.json")
+    path = os.path.join("outputs", "labels_qwen3", f"{person['conv']}_{person['speaker']}.json")
     if not os.path.exists(path):
         return {}
     with open(path) as f:
@@ -116,7 +116,7 @@ def finish(path):
 
 
 if __name__ == "__main__":
-    name = sys.argv[1] if len(sys.argv) > 1 else "Caroline"
+    name = sys.argv[1] if len(sys.argv) > 1 else "Calvin"
     conv = sys.argv[2] if len(sys.argv) > 2 else None
     person = find_person(name, conv)
 
@@ -127,10 +127,11 @@ if __name__ == "__main__":
     print(f"{person['speaker']} ({person['conv']})")
     summary(g, att, labels)
 
-    os.makedirs("outputs", exist_ok=True)
-    base = os.path.join("outputs", f"{person['conv']}_{person['speaker']}")
-    save(g, att, labels, base + ".json")
-    print("Saved", base + ".json")
+    name = f"{person['conv']}_{person['speaker']}"
+    os.makedirs(os.path.join("outputs", "figures"), exist_ok=True)
+    save(g, att, labels, os.path.join("outputs", name + ".json"))
+    print("Saved", os.path.join("outputs", name + ".json"))
+    base = os.path.join("outputs", "figures", name)
 
     pos = nx.spring_layout(g, seed=0, k=0.35)  # one layout, so both pictures match
     draw_links(g, pos, base + ".png")

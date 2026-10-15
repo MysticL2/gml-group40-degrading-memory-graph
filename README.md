@@ -42,11 +42,13 @@ python download_data.py
 
   So conversation links stay inside one chat, and topic and term links connect different chats. A pair of memories can be linked in more than one way, and the graph keeps every type on that link.
 
-- **Route labels:** each memory is labelled verbal, emotional, sensory or musical by `llama3` (via Ollama). Saved in `outputs/labels_<conv>_<person>.json`. **Don't regenerate them**, just `git pull`.
+- **Route labels:** each memory is labelled verbal, emotional, sensory or musical by `qwen3:8b` (via Ollama). Music is easy for the LLM to miss, so a word check ("song", "guitar", "concert", ...) marks a memory musical first. Done for all 20 people. Saved in `outputs/labels_qwen3/<conv>_<person>.json`. The older `llama3` labels (Caroline only) are in `outputs/labels_llama3/`. **Don't regenerate them**, just `git pull`.
 
     **Why:** an LLM can give slightly different labels on another computer, and everyone must use the same labels.
 
-- **Recall attempts:** the dataset has questions like "When did Caroline go to the support group?". Each one points to the memories it is about (58 of Caroline's 102 memories have at least one). We keep them as attempts to remember.
+- **Which person:** we use **Calvin** (conv-50). His memories are spread most evenly over the 4 route labels, so every route has memories to test. See [DECISIONS.md](DECISIONS.md).
+
+- **Recall attempts:** the dataset has questions like "When was Calvin's concert in Tokyo?". Each one points to the memories it is about (62 of Calvin's 136 memories have at least one). We keep them as attempts to remember. Trick questions (category 5, which ask about the wrong person on purpose) and questions only about the other speaker are skipped.
 
     **Why:** if the model saw the damaged graph directly, it could read the answer from the links (no links left = lost, weak links = hard to reach). Instead, the simulator "asks" these questions on the damaged graph, and the model only sees which ones were answered. A failed question can mean the memory is lost or just hard to reach, and the model has to look at the neighbouring memories to tell which. That is why a graph model is needed.
 
@@ -55,7 +57,7 @@ All commands are run from this repo's folder.
 
 **1. Build one person's graph**
 
-Caroline (the default):
+Calvin, the person we use (the default):
 ```bash
 python src/one_person.py
 ```
@@ -72,12 +74,12 @@ python src/one_person.py John conv-41
 
 Prints the counts and saves to `outputs/`:
 - `<conv>_<person>.json`: the graph (memories, links, labels, questions). Not committed: this command makes it.
-- `<conv>_<person>.png`: links coloured by type
-- `<conv>_<person>_labels.png`: memories coloured by route label
+- `figures/<conv>_<person>.png`: links coloured by type
+- `figures/<conv>_<person>_labels.png`: memories coloured by route label
 
 **2. Check you have the same graph**
 
-For Caroline you should see **102 memories, 382 links: 60 conversation, 270 term, 172 topic**.
+For Calvin you should see **136 memories, 540 links: 73 conversation, 352 term, 245 topic**.
 
 **3. Run the tests**
 ```bash
@@ -91,7 +93,7 @@ python analysis/term_options.py
 ```
 Both rebuild all 20 graphs (about a minute each) and write to `outputs/term_report/`, which is not committed:
 - `report.md`: counts per person, overlap with the other link types, most frequent terms.
-- `options_conv-26_Caroline.md`: the link rules we tried, compared on the same links.
+- `options_conv-50_Calvin.md`: the link rules we tried, compared on the same links.
 
 **5. Rate the term links**
 
@@ -99,11 +101,11 @@ Both rebuild all 20 graphs (about a minute each) and write to `outputs/term_repo
 
 **6. Make labels for a new person**
 
-Needs [Ollama](https://ollama.com) running with `llama3` (`ollama pull llama3`).
+Needs [Ollama](https://ollama.com) running with `qwen3:8b` (`ollama pull qwen3:8b`).
 ```bash
 python src/label_types.py Melanie
 ```
-Labels are done for: Caroline.
+Labels are done for all 20 people.
 
 ## Code overview
 | File | What it does |
@@ -113,11 +115,12 @@ Labels are done for: Caroline.
 | `src/config.py` | Every setting of the graph, in one place |
 | `src/build_graph.py` | Builds one person's graph (the link rules) |
 | `src/terms.py` | Finds the entities and concepts of each memory and the term links |
-| `src/label_types.py` | Labels memories with `llama3` (already done for Caroline) |
+| `src/label_types.py` | Labels memories with `qwen3:8b` (already done for all 20) |
 | `src/one_person.py` | Runs everything for one person, saves the graph and two pictures |
 | `tests/test_terms.py` | Tests for the term links |
 | `analysis/term_report.py` | Numbers about the term links for all 20 people. Changes nothing in the graph |
 | `analysis/term_options.py` | Compares the link rules we tried, for one person. Changes nothing in the graph |
+| `analysis/label_spread.py` | How evenly each person's memories are spread over the 4 route labels |
 | `DECISIONS.md` | What we decided and what is still open |
 
 ## Troubleshooting
@@ -131,7 +134,8 @@ Labels are done for: Caroline.
 - Some memories have no links. This is fine: the model still sees their text and answers.
 - Most term links come from ordinary nouns, not names, and we have not checked by hand whether they are good. This and the other open questions are in [DECISIONS.md](DECISIONS.md).
 - Labels are not hand checked yet. Emotional vs. verbal is the least reliable.
-- Music is rare. Most people have 0 to 5 musical memories.
+- Music is rare for most people (0 to 6 musical memories). Four people have many: Calvin 52, Jon 45, Dave 25, Gina 24. For Calvin, 49 of the 52 come from the word check, not the LLM.
+- Even for Calvin, emotional (11) and sensory (8) memories are few.
 
 ## References
 - Anderson, J. R. (1974). Retrieval of propositional information from long-term memory. *Cognitive Psychology*, 6(4), 451–474.

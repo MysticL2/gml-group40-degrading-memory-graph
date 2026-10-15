@@ -56,6 +56,32 @@ Other rules we tried and dropped:
 ### A link keeps all its types
 A pair of memories linked in more than one way has one link that stores every type. The pictures show each colour.
 
+### Which questions count as recall attempts
+Each conversation's questions are used for both speakers. We skip two kinds:
+- **Trick questions** (category 5): they ask about the wrong person on purpose, so the answer is not one of the memories. 892 of the 3,972 questions (counted over both speakers).
+- **Questions only about the other speaker**: they name the other speaker and not this one. 1,372 of the 3,972.
+
+For Calvin, 73 questions are left, and 62 of his 136 memories have at least one.
+
+### Route labels: qwen3 with a music word check
+- The labels are made with `qwen3:8b` instead of `llama3`. The prompt also changed: when more than one label fits, pick musical, then sensory, then emotional, then verbal; a shared photo is sensory only if the memory is about what is in it; and there are more examples of verbal vs. emotional.
+- llama3 labelled 34 of Caroline's 102 memories emotional. qwen3 labels 11. The llama3 set is kept in `outputs/labels_llama3/` to compare.
+- The LLM often missed music, so a word check ("song", "guitar", "concert", ...) marks a memory musical before the LLM is asked.
+- All 20 people are labelled. The labels are fixed: everyone uses the committed files.
+
+### We use Calvin's graph
+`analysis/label_spread.py` compares how evenly each person's memories are spread over the 4 route labels (evenness: 1 = all equally common, 0 = all the same label). Calvin scores highest:
+
+| Person | Memories | Verbal | Emotional | Sensory | Musical | Evenness | Rarest label |
+|---|---|---|---|---|---|---|---|
+| **Calvin** | 136 | 65 | 11 | 8 | 52 | **0.79** | 6% |
+| Dave | 119 | 72 | 7 | 15 | 25 | 0.76 | 6% |
+| Melanie | 82 | 50 | 6 | 22 | 4 | 0.72 | 5% |
+| Deborah | 142 | 86 | 9 | 41 | 6 | 0.70 | 4% |
+| Caroline | 102 | 73 | 11 | 14 | 4 | 0.63 | 4% |
+
+Most people have almost no musical memories (7 have 0 or 1), so the musical route could not be tested on them. Calvin is a musician, so music comes up often.
+
 ### How we rate links
 Two people rate each link in `outputs/term_report/review_links.csv` without looking at each other's ratings:
 - **2**: really relevant. Same event, person, place or activity.
@@ -73,7 +99,7 @@ Two people rate each link in `outputs/term_report/review_links.csv` without look
 - The ratings also check the 0.4.
 
 ### 2. Should the cap of 12 apply to names?
-It removes the largest real entities: "Harry Potter" for Tim and "Boston" for Calvin, both in 14 memories. These are hub-like memories, so this matters for the hub experiment (E2).
+It removes the largest real entities: "Harry Potter" for Tim and "Boston" for Calvin, both in 14 memories. These are hub-like memories, so this matters for the hub experiment (E2). Now that we use Calvin, this affects our graph directly.
 
 ### 3. Should the conversation partner's name count as an entity?
 Now both speakers' names are left out. Allowing the partner's name would add 177 links, but only for four people (Caroline, Melanie, Jon, Jolene).
@@ -84,5 +110,10 @@ Words such as "journey", "experience" and "importance" are still concepts. The r
 ### 5. Settings are not tuned
 The conversation window (3 lines), topic links (top 3, 0.5) and term settings (25%, 10%, 12, 0.4) were picked by looking at results.
 
-### 6. Term and topic links are not independent
+### 6. Calvin's labels are uneven too
+- Emotional (11) and sensory (8) memories are few, so results for those routes rest on few memories.
+- 49 of his 52 musical memories come from the word check, not the LLM. A memory that only mentions a concert in passing still counts as musical.
+- The labels are not hand checked. Checking Calvin's 136 would be quick and would cover the graph we use.
+
+### 7. Term and topic links are not independent
 A term link through one concept uses the same similarity as the topic links. This weakens any comparison of "do link types matter".

@@ -1,36 +1,36 @@
 {
  "0": [
-  "emotional"
+  "verbal"
  ],
  "1": [
-  "emotional"
+  "verbal"
  ],
  "2": [
   "verbal"
  ],
  "3": [
-  "verbal"
+  "sensory"
  ],
  "4": [
-  "verbal"
+  "sensory"
  ],
  "5": [
-  "emotional"
+  "verbal"
  ],
  "6": [
-  "emotional"
+  "verbal"
  ],
  "7": [
-  "verbal"
+  "musical"
  ],
  "8": [
-  "verbal"
+  "sensory"
  ],
  "9": [
   "verbal"
  ],
  "10": [
-  "emotional"
+  "verbal"
  ],
  "11": [
   "verbal"
@@ -42,49 +42,49 @@
   "verbal"
  ],
  "14": [
-  "sensory"
+  "verbal"
  ],
  "15": [
-  "sensory"
+  "verbal"
  ],
  "16": [
   "verbal"
  ],
  "17": [
-  "emotional"
+  "verbal"
  ],
  "18": [
-  "emotional"
+  "verbal"
  ],
  "19": [
-  "emotional"
+  "verbal"
  ],
  "20": [
   "verbal"
  ],
  "21": [
-  "musical"
+  "sensory"
  ],
  "22": [
-  "verbal"
+  "sensory"
  ],
  "23": [
   "verbal"
  ],
  "24": [
-  "emotional"
+  "verbal"
  ],
  "25": [
-  "sensory"
+  "verbal"
  ],
  "26": [
   "verbal"
  ],
  "27": [
-  "emotional"
+  "verbal"
  ],
  "28": [
-  "emotional"
+  "verbal"
  ],
  "29": [
   "verbal"
@@ -99,37 +99,37 @@
   "verbal"
  ],
  "33": [
-  "emotional"
+  "verbal"
  ],
  "34": [
-  "emotional"
+  "sensory"
  ],
  "35": [
-  "emotional"
+  "verbal"
  ],
  "36": [
-  "emotional"
+  "verbal"
  ],
  "37": [
   "verbal"
  ],
  "38": [
-  "emotional"
+  "verbal"
  ],
  "39": [
   "verbal"
  ],
  "40": [
-  "emotional"
+  "verbal"
  ],
  "41": [
-  "sensory"
+  "verbal"
  ],
  "42": [
   "verbal"
  ],
  "43": [
-  "sensory"
+  "verbal"
  ],
  "44": [
   "verbal"
@@ -138,10 +138,10 @@
   "verbal"
  ],
  "46": [
-  "sensory"
+  "verbal"
  ],
  "47": [
-  "emotional"
+  "verbal"
  ],
  "48": [
   "verbal"
@@ -150,16 +150,16 @@
   "verbal"
  ],
  "50": [
-  "emotional"
+  "verbal"
  ],
  "51": [
-  "emotional"
+  "sensory"
  ],
  "52": [
   "verbal"
  ],
  "53": [
-  "emotional"
+  "verbal"
  ],
  "54": [
   "verbal"
@@ -177,19 +177,19 @@
   "verbal"
  ],
  "59": [
-  "verbal"
+  "emotional"
  ],
  "60": [
   "verbal"
  ],
  "61": [
-  "sensory"
+  "verbal"
  ],
  "62": [
-  "sensory"
+  "verbal"
  ],
  "63": [
-  "sensory"
+  "verbal"
  ],
  "64": [
   "verbal"
@@ -198,31 +198,31 @@
   "verbal"
  ],
  "66": [
-  "sensory"
+  "verbal"
  ],
  "67": [
   "sensory"
  ],
  "68": [
-  "emotional"
+  "verbal"
  ],
  "69": [
-  "sensory"
+  "verbal"
  ],
  "70": [
-  "sensory"
+  "verbal"
  ],
  "71": [
-  "sensory"
+  "verbal"
  ],
  "72": [
   "verbal"
  ],
  "73": [
-  "emotional"
+  "verbal"
  ],
  "74": [
-  "emotional"
+  "verbal"
  ],
  "75": [
   "verbal"
@@ -231,16 +231,16 @@
   "verbal"
  ],
  "77": [
-  "musical"
+  "verbal"
  ],
  "78": [
-  "musical"
+  "verbal"
  ],
  "79": [
-  "musical"
+  "verbal"
  ],
  "80": [
-  "sensory"
+  "verbal"
  ],
  "81": [
   "verbal"
@@ -249,10 +249,10 @@
   "sensory"
  ],
  "83": [
-  "emotional"
+  "verbal"
  ],
  "84": [
-  "sensory"
+  "verbal"
  ],
  "85": [
   "verbal"
@@ -267,13 +267,13 @@
   "verbal"
  ],
  "89": [
-  "emotional"
+  "verbal"
  ],
  "90": [
   "emotional"
  ],
  "91": [
-  "emotional"
+  "verbal"
  ],
  "92": [
   "verbal"
@@ -285,24 +285,120 @@
   "verbal"
  ],
  "95": [
-  "emotional"
+  "musical"
  ],
  "96": [
-  "emotional"
+  "musical"
  ],
  "97": [
   "verbal"
  ],
  "98": [
-  "emotional"
+  "verbal"
  ],
  "99": [
-  "emotional"
+  "verbal"
  ],
  "100": [
-  "emotional"
+  "verbal"
  ],
  "101": [
   "verbal"
+ ],
+ "102": [
+  "verbal"
+ ],
+ "103": [
+  "verbal"
+ ],
+ "104": [
+  "verbal"
+ ],
+ "105": [
+  "verbal"
+ ],
+ "106": [
+  "verbal"
+ ],
+ "107": [
+  "verbal"
+ ],
+ "108": [
+  "verbal"
+ ],
+ "109": [
+  "verbal"
+ ],
+ "110": [
+  "verbal"
+ ],
+ "111": [
+  "verbal"
+ ],
+ "112": [
+  "verbal"
+ ],
+ "113": [
+  "verbal"
+ ],
+ "114": [
+  "verbal"
+ ],
+ "115": [
+  "verbal"
+ ],
+ "116": [
+  "verbal"
+ ],
+ "117": [
+  "verbal"
+ ],
+ "118": [
+  "verbal"
+ ],
+ "119": [
+  "verbal"
+ ],
+ "120": [
+  "verbal"
+ ],
+ "121": [
+  "verbal"
+ ],
+ "122": [
+  "verbal"
+ ],
+ "123": [
+  "sensory"
+ ],
+ "124": [
+  "emotional"
+ ],
+ "125": [
+  "verbal"
+ ],
+ "126": [
+  "verbal"
+ ],
+ "127": [
+  "verbal"
+ ],
+ "128": [
+  "verbal"
+ ],
+ "129": [
+  "verbal"
+ ],
+ "130": [
+  "verbal"
+ ],
+ "131": [
+  "verbal"
+ ],
+ "132": [
+  "verbal"
+ ],
+ "133": [
+  "sensory"
  ]
 }

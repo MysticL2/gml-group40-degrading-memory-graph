@@ -2,7 +2,7 @@
 
 Use it from another script in src/:
     from load_graph import load_graph
-    g = load_graph()            # Caroline
+    g = load_graph()            # Calvin
     g = load_graph("Melanie")
 
 Or run it to see what is inside:
@@ -29,7 +29,7 @@ from load_locomo import find_person
 from one_person import load_labels
 
 
-def load_graph(name="Caroline", conv=None):
+def load_graph(name="Calvin", conv=None):
     person = find_person(name, conv)
     g = build(person)
     labels = load_labels(person)

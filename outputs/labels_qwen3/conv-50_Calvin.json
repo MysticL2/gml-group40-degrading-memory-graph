@@ -1,0 +1,410 @@
+{
+ "0": [
+  "verbal"
+ ],
+ "1": [
+  "verbal"
+ ],
+ "2": [
+  "verbal"
+ ],
+ "3": [
+  "verbal"
+ ],
+ "4": [
+  "musical"
+ ],
+ "5": [
+  "verbal"
+ ],
+ "6": [
+  "verbal"
+ ],
+ "7": [
+  "emotional"
+ ],
+ "8": [
+  "musical"
+ ],
+ "9": [
+  "musical"
+ ],
+ "10": [
+  "musical"
+ ],
+ "11": [
+  "musical"
+ ],
+ "12": [
+  "musical"
+ ],
+ "13": [
+  "verbal"
+ ],
+ "14": [
+  "verbal"
+ ],
+ "15": [
+  "verbal"
+ ],
+ "16": [
+  "verbal"
+ ],
+ "17": [
+  "musical"
+ ],
+ "18": [
+  "musical"
+ ],
+ "19": [
+  "verbal"
+ ],
+ "20": [
+  "verbal"
+ ],
+ "21": [
+  "musical"
+ ],
+ "22": [
+  "musical"
+ ],
+ "23": [
+  "musical"
+ ],
+ "24": [
+  "musical"
+ ],
+ "25": [
+  "sensory"
+ ],
+ "26": [
+  "musical"
+ ],
+ "27": [
+  "verbal"
+ ],
+ "28": [
+  "emotional"
+ ],
+ "29": [
+  "emotional"
+ ],
+ "30": [
+  "musical"
+ ],
+ "31": [
+  "musical"
+ ],
+ "32": [
+  "verbal"
+ ],
+ "33": [
+  "verbal"
+ ],
+ "34": [
+  "verbal"
+ ],
+ "35": [
+  "verbal"
+ ],
+ "36": [
+  "verbal"
+ ],
+ "37": [
+  "sensory"
+ ],
+ "38": [
+  "emotional"
+ ],
+ "39": [
+  "sensory"
+ ],
+ "40": [
+  "verbal"
+ ],
+ "41": [
+  "verbal"
+ ],
+ "42": [
+  "verbal"
+ ],
+ "43": [
+  "verbal"
+ ],
+ "44": [
+  "sensory"
+ ],
+ "45": [
+  "verbal"
+ ],
+ "46": [
+  "musical"
+ ],
+ "47": [
+  "musical"
+ ],
+ "48": [
+  "musical"
+ ],
+ "49": [
+  "musical"
+ ],
+ "50": [
+  "musical"
+ ],
+ "51": [
+  "sensory"
+ ],
+ "52": [
+  "verbal"
+ ],
+ "53": [
+  "musical"
+ ],
+ "54": [
+  "musical"
+ ],
+ "55": [
+  "verbal"
+ ],
+ "56": [
+  "verbal"
+ ],
+ "57": [
+  "verbal"
+ ],
+ "58": [
+  "musical"
+ ],
+ "59": [
+  "musical"
+ ],
+ "60": [
+  "verbal"
+ ],
+ "61": [
+  "emotional"
+ ],
+ "62": [
+  "verbal"
+ ],
+ "63": [
+  "verbal"
+ ],
+ "64": [
+  "musical"
+ ],
+ "65": [
+  "verbal"
+ ],
+ "66": [
+  "verbal"
+ ],
+ "67": [
+  "verbal"
+ ],
+ "68": [
+  "emotional"
+ ],
+ "69": [
+  "musical"
+ ],
+ "70": [
+  "musical"
+ ],
+ "71": [
+  "musical"
+ ],
+ "72": [
+  "verbal"
+ ],
+ "73": [
+  "verbal"
+ ],
+ "74": [
+  "musical"
+ ],
+ "75": [
+  "musical"
+ ],
+ "76": [
+  "musical"
+ ],
+ "77": [
+  "verbal"
+ ],
+ "78": [
+  "verbal"
+ ],
+ "79": [
+  "verbal"
+ ],
+ "80": [
+  "sensory"
+ ],
+ "81": [
+  "emotional"
+ ],
+ "82": [
+  "verbal"
+ ],
+ "83": [
+  "musical"
+ ],
+ "84": [
+  "musical"
+ ],
+ "85": [
+  "musical"
+ ],
+ "86": [
+  "musical"
+ ],
+ "87": [
+  "verbal"
+ ],
+ "88": [
+  "verbal"
+ ],
+ "89": [
+  "verbal"
+ ],
+ "90": [
+  "verbal"
+ ],
+ "91": [
+  "verbal"
+ ],
+ "92": [
+  "verbal"
+ ],
+ "93": [
+  "verbal"
+ ],
+ "94": [
+  "verbal"
+ ],
+ "95": [
+  "verbal"
+ ],
+ "96": [
+  "verbal"
+ ],
+ "97": [
+  "musical"
+ ],
+ "98": [
+  "verbal"
+ ],
+ "99": [
+  "verbal"
+ ],
+ "100": [
+  "emotional"
+ ],
+ "101": [
+  "verbal"
+ ],
+ "102": [
+  "musical"
+ ],
+ "103": [
+  "musical"
+ ],
+ "104": [
+  "verbal"
+ ],
+ "105": [
+  "verbal"
+ ],
+ "106": [
+  "verbal"
+ ],
+ "107": [
+  "musical"
+ ],
+ "108": [
+  "emotional"
+ ],
+ "109": [
+  "verbal"
+ ],
+ "110": [
+  "musical"
+ ],
+ "111": [
+  "musical"
+ ],
+ "112": [
+  "verbal"
+ ],
+ "113": [
+  "verbal"
+ ],
+ "114": [
+  "verbal"
+ ],
+ "115": [
+  "verbal"
+ ],
+ "116": [
+  "musical"
+ ],
+ "117": [
+  "verbal"
+ ],
+ "118": [
+  "verbal"
+ ],
+ "119": [
+  "musical"
+ ],
+ "120": [
+  "musical"
+ ],
+ "121": [
+  "verbal"
+ ],
+ "122": [
+  "musical"
+ ],
+ "123": [
+  "musical"
+ ],
+ "124": [
+  "musical"
+ ],
+ "125": [
+  "musical"
+ ],
+ "126": [
+  "emotional"
+ ],
+ "127": [
+  "emotional"
+ ],
+ "128": [
+  "verbal"
+ ],
+ "129": [
+  "musical"
+ ],
+ "130": [
+  "musical"
+ ],
+ "131": [
+  "musical"
+ ],
+ "132": [
+  "sensory"
+ ],
+ "133": [
+  "musical"
+ ],
+ "134": [
+  "sensory"
+ ],
+ "135": [
+  "verbal"
+ ]
+}
