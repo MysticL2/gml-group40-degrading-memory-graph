@@ -1,0 +1,546 @@
+{
+ "0": {
+  "score": 5,
+  "reason": "A major turning point involving a significant life change and acquisition of a new mansion."
+ },
+ "1": {
+  "score": 4,
+  "reason": "It represents a significant life change and a major opportunity for personal growth and experience."
+ },
+ "2": {
+  "score": 2,
+  "reason": "This is a general interest rather than a significant life event."
+ },
+ "3": {
+  "score": 4,
+  "reason": "Finding an awesome place to stay in Japan is a clearly significant event in Calvin's life."
+ },
+ "4": {
+  "score": 2,
+  "reason": "This is a plan for future activities, not a significant event that would stand out in a life story."
+ },
+ "5": {
+  "score": 3,
+  "reason": "A notable event but not life-shaping"
+ },
+ "6": {
+  "score": 5,
+  "reason": "Getting a luxury car represents a major high point and a dream come true."
+ },
+ "7": {
+  "score": 2,
+  "reason": "A routine experience with a new car, not a life-shaping event."
+ },
+ "8": {
+  "score": 3,
+  "reason": "A notable creative effort but not a life-shaping event."
+ },
+ "9": {
+  "score": 4,
+  "reason": "Meeting talented artists and industry professionals at a music festival represents a significant professional opportunity and networking experience."
+ },
+ "10": {
+  "score": 3,
+  "reason": "The advice influenced Calvin's approach to music but doesn't represent a major life-changing event."
+ },
+ "11": {
+  "score": 3,
+  "reason": "This reflects a personal aspiration but is not a specific event in Calvin's life."
+ },
+ "12": {
+  "score": 3,
+  "reason": "A notable event but not life-shaping"
+ },
+ "13": {
+  "score": 3,
+  "reason": "This is a notable event showing personal achievement and anticipation, but not a life-shaping moment."
+ },
+ "14": {
+  "score": 2,
+  "reason": "This describes ongoing activities and interests rather than a significant life event."
+ },
+ "15": {
+  "score": 2,
+  "reason": "This is a positive statement about a relationship and achievement but not a distinct life event."
+ },
+ "16": {
+  "score": 2,
+  "reason": "This is a supportive statement rather than a significant life event."
+ },
+ "17": {
+  "score": 3,
+  "reason": "A meaningful gesture but not a life-shaping event."
+ },
+ "18": {
+  "score": 3,
+  "reason": "A meaningful personal reminder but not a life-shaping event."
+ },
+ "19": {
+  "score": 2,
+  "reason": "This is a routine activity, not a significant life event."
+ },
+ "20": {
+  "score": 3,
+  "reason": "This reflects a personal preference and interest, but not a life-shaping event."
+ },
+ "21": {
+  "score": 2,
+  "reason": "A creative block is a minor challenge, not a life-shaping event."
+ },
+ "22": {
+  "score": 4,
+  "reason": "A significant event due to the unexpected flood and the effort to save important items."
+ },
+ "23": {
+  "score": 2,
+  "reason": "This describes a consistent environment rather than a specific event."
+ },
+ "24": {
+  "score": 5,
+  "reason": "This is a major high point representing a significant career opportunity and personal achievement."
+ },
+ "25": {
+  "score": 2,
+  "reason": "A single moment of artistic capture without lasting impact on Calvin's life."
+ },
+ "26": {
+  "score": 5,
+  "reason": "Performing live in Tokyo with Frank Ocean is a major high point in Calvin's life."
+ },
+ "27": {
+  "score": 2,
+  "reason": "This is a personal preference and routine activity, not a significant life event."
+ },
+ "28": {
+  "score": 2,
+  "reason": "This describes a personal feeling during a routine activity, not a significant life event."
+ },
+ "29": {
+  "score": 2,
+  "reason": "This describes a consistent feeling rather than a specific event."
+ },
+ "30": {
+  "score": 4,
+  "reason": "It was a significant creative collaboration that contributed to a major project."
+ },
+ "31": {
+  "score": 3,
+  "reason": "This reflects progress and excitement but is not a life-shaping event."
+ },
+ "32": {
+  "score": 2,
+  "reason": "A planned future activity, not a life-shaping event."
+ },
+ "33": {
+  "score": 2,
+  "reason": "This is a routine activity rather than a significant life event."
+ },
+ "34": {
+  "score": 5,
+  "reason": "A car accident is a significant low point with potential life-changing consequences."
+ },
+ "35": {
+  "score": 4,
+  "reason": "A car accident and its aftermath represent a significant low point and life-changing event."
+ },
+ "36": {
+  "score": 2,
+  "reason": "A practical step to resolve an issue, not a life-shaping event."
+ },
+ "37": {
+  "score": 2,
+  "reason": "A routine work activity, not a life-shaping event."
+ },
+ "38": {
+  "score": 3,
+  "reason": "A notable improvement in confidence but not a life-shaping event."
+ },
+ "39": {
+  "score": 2,
+  "reason": "A photo of a view is a minor event, not life-shaping or significant in the context of a life story."
+ },
+ "40": {
+  "score": 2,
+  "reason": "A future plan, not a past event that shaped Calvin's life."
+ },
+ "41": {
+  "score": 2,
+  "reason": "This is a minor interest or plan, not a significant life event."
+ },
+ "42": {
+  "score": 3,
+  "reason": "A car crash represents a low point, but since it is resolved and the car is fixed, it's a notable event but not life-shaping."
+ },
+ "43": {
+  "score": 2,
+  "reason": "This is a routine activity and not a life-shaping event."
+ },
+ "44": {
+  "score": 4,
+  "reason": "Living in a Japanese mansion with a cityscape view is a distinct and memorable life experience."
+ },
+ "45": {
+  "score": 2,
+  "reason": "This is a minor event expressing interest in an experience, not a life-shaping moment."
+ },
+ "46": {
+  "score": 3,
+  "reason": "A notable but not life-shaping event in Calvin's career development."
+ },
+ "47": {
+  "score": 5,
+  "reason": "This is a major high point representing a dream coming true and a significant career goal."
+ },
+ "48": {
+  "score": 2,
+  "reason": "This is a routine creative exploration rather than a significant life event."
+ },
+ "49": {
+  "score": 3,
+  "reason": "This reflects personal growth but is not a life-shaping event."
+ },
+ "50": {
+  "score": 2,
+  "reason": "This describes a routine behavior rather than a significant life event."
+ },
+ "51": {
+  "score": 3,
+  "reason": "Owning a Ferrari is a notable achievement but not a life-shaping event."
+ },
+ "52": {
+  "score": 3,
+  "reason": "This reflects a personal value but not a life-shaping event."
+ },
+ "53": {
+  "score": 2,
+  "reason": "This is a future plan, not a past event."
+ },
+ "54": {
+  "score": 3,
+  "reason": "A notable event but not life-shaping"
+ },
+ "55": {
+  "score": 2,
+  "reason": "This reflects a general attitude rather than a specific significant event."
+ },
+ "56": {
+  "score": 2,
+  "reason": "This is a positive expression of gratitude but not a significant life event."
+ },
+ "57": {
+  "score": 3,
+  "reason": "A supportive interaction that is notable but not life-shaping."
+ },
+ "58": {
+  "score": 2,
+  "reason": "Setting up a music studio is a minor event in Calvin's life, not a major turning point or high/low point."
+ },
+ "59": {
+  "score": 2,
+  "reason": "This is a routine expression of appreciation and future intention, not a significant life event."
+ },
+ "60": {
+  "score": 5,
+  "reason": "A major high point involving a significant career opportunity and international exposure."
+ },
+ "61": {
+  "score": 5,
+  "reason": "It is a major high point representing a dream coming true."
+ },
+ "62": {
+  "score": 2,
+  "reason": "This describes a general attitude and motivation, not a specific significant event."
+ },
+ "63": {
+  "score": 5,
+  "reason": "This is a major high point representing a significant professional success and continuation of a notable collaboration."
+ },
+ "64": {
+  "score": 5,
+  "reason": "Calvin met Frank Ocean and recorded a song together, a major high point and creative collaboration."
+ },
+ "65": {
+  "score": 2,
+  "reason": "This is a descriptive observation, not a significant life event."
+ },
+ "66": {
+  "score": 3,
+  "reason": "This is a notable event indicating a transition but not a life-shaping moment."
+ },
+ "67": {
+  "score": 3,
+  "reason": "A notable event but not life-shaping"
+ },
+ "68": {
+  "score": 5,
+  "reason": "This is a major high point representing a peak experience and a dream coming true."
+ },
+ "69": {
+  "score": 4,
+  "reason": "It is a significant event as it marks a major step in Calvin's career with creative and visual elements."
+ },
+ "70": {
+  "score": 3,
+  "reason": "A notable creative achievement but not a life-shaping event."
+ },
+ "71": {
+  "score": 2,
+  "reason": "This is a value or opinion, not a specific event."
+ },
+ "72": {
+  "score": 2,
+  "reason": "Booking a flight ticket is a minor event and not life-shaping."
+ },
+ "73": {
+  "score": 2,
+  "reason": "A minor event involving a future plan, not a life-shaping moment."
+ },
+ "74": {
+  "score": 5,
+  "reason": "Releasing an album and receiving positive feedback is a major high point in Calvin's life."
+ },
+ "75": {
+  "score": 2,
+  "reason": "This reflects a personal value but is not a significant life event."
+ },
+ "76": {
+  "score": 2,
+  "reason": "This is a value or opinion, not a specific event."
+ },
+ "77": {
+  "score": 3,
+  "reason": "This is a notable aspiration but not a life-shaping event."
+ },
+ "78": {
+  "score": 2,
+  "reason": "This is a personal preference and not a significant life event."
+ },
+ "79": {
+  "score": 2,
+  "reason": "This is a personal opinion about someone's talent, not a significant life event."
+ },
+ "80": {
+  "score": 2,
+  "reason": "This is a symbolic reflection rather than a distinct life event."
+ },
+ "81": {
+  "score": 3,
+  "reason": "A reflective experience but not a life-shaping event."
+ },
+ "82": {
+  "score": 4,
+  "reason": "A trip to Japan represents a significant personal experience and a cherished memory."
+ },
+ "83": {
+  "score": 2,
+  "reason": "A specific memory but not a life-shaping event."
+ },
+ "84": {
+  "score": 3,
+  "reason": "A notable but not life-shaping event in Calvin's musical interest."
+ },
+ "85": {
+  "score": 2,
+  "reason": "A positive anticipation but not a life-shaping event."
+ },
+ "86": {
+  "score": 5,
+  "reason": "This is a major high point involving a significant opportunity and excitement for collaboration."
+ },
+ "87": {
+  "score": 2,
+  "reason": "This is a routine activity, not a significant life event."
+ },
+ "88": {
+  "score": 3,
+  "reason": "Bringing something back to life is notable but not necessarily a life-shaping event."
+ },
+ "89": {
+  "score": 1,
+  "reason": "This is a statement of values, not a significant life event."
+ },
+ "90": {
+  "score": 2,
+  "reason": "A specific interest but not a life-shaping event."
+ },
+ "91": {
+  "score": 2,
+  "reason": "A personal admiration but not a life-shaping event."
+ },
+ "92": {
+  "score": 2,
+  "reason": "This reflects a personal insight but is not a life-shaping event."
+ },
+ "93": {
+  "score": 2,
+  "reason": "This is a supportive statement rather than a significant life event."
+ },
+ "94": {
+  "score": 2,
+  "reason": "A supportive action that is positive but not a life-shaping event."
+ },
+ "95": {
+  "score": 2,
+  "reason": "This is a value or belief rather than a specific event."
+ },
+ "96": {
+  "score": 2,
+  "reason": "This is a routine habit rather than a significant life event."
+ },
+ "97": {
+  "score": 2,
+  "reason": "This is a statement about Calvin's feelings and job satisfaction, not a distinct life event."
+ },
+ "98": {
+  "score": 5,
+  "reason": "Acquiring a Ferrari is a major high point and a significant life event."
+ },
+ "99": {
+  "score": 5,
+  "reason": "Touring with a major artist like Frank Ocean is a major high point and career-defining event."
+ },
+ "100": {
+  "score": 3,
+  "reason": "A notable but not life-shaping experience in Calvin's career."
+ },
+ "101": {
+  "score": 2,
+  "reason": "This is a minor event describing a positive interaction, not a life-shaping experience."
+ },
+ "102": {
+  "score": 5,
+  "reason": "A major high point involving a notable collaboration and performance."
+ },
+ "103": {
+  "score": 4,
+  "reason": "Performing in Tokyo during a concert was a clearly significant event due to its impact and uniqueness."
+ },
+ "104": {
+  "score": 2,
+  "reason": "A future plan that is not yet realized and not life-shaping."
+ },
+ "105": {
+  "score": 2,
+  "reason": "A positive anticipation but not a life-shaping event."
+ },
+ "106": {
+  "score": 2,
+  "reason": "A minor event with a future plan, not a life-shaping experience."
+ },
+ "107": {
+  "score": 5,
+  "reason": "It's a major high point involving a significant connection with a famous artist and a large audience."
+ },
+ "108": {
+  "score": 2,
+  "reason": "This describes a general attitude rather than a specific significant event."
+ },
+ "109": {
+  "score": 2,
+  "reason": "This is a general statement about support systems, not a specific event."
+ },
+ "110": {
+  "score": 3,
+  "reason": "A notable event that influenced Calvin's creative direction but not a life-shaping turning point."
+ },
+ "111": {
+  "score": 2,
+  "reason": "This describes a consistent attitude or hobby, not a distinct life event."
+ },
+ "112": {
+  "score": 2,
+  "reason": "This is a general statement about Calvin's belief and work ethic, not a specific event."
+ },
+ "113": {
+  "score": 3,
+  "reason": "A notable experience but not a life-shaping event."
+ },
+ "114": {
+  "score": 2,
+  "reason": "This is a personal preference and not a significant life event."
+ },
+ "115": {
+  "score": 2,
+  "reason": "This is a hobby or interest, not a significant life event."
+ },
+ "116": {
+  "score": 3,
+  "reason": "This reflects a personal passion but doesn't describe a specific significant event."
+ },
+ "117": {
+  "score": 2,
+  "reason": "This reflects values and ongoing goals, not a distinct life event."
+ },
+ "118": {
+  "score": 2,
+  "reason": "A networking event is a minor step in building a fan base, not a life-shaping event."
+ },
+ "119": {
+  "score": 3,
+  "reason": "This is a notable achievement but not a life-shaping event."
+ },
+ "120": {
+  "score": 3,
+  "reason": "A notable event that marks a creative achievement but not a life-shaping experience."
+ },
+ "121": {
+  "score": 2,
+  "reason": "This is a positive feeling but not a distinct life event."
+ },
+ "122": {
+  "score": 2,
+  "reason": "This is a statement of Calvin's values or purpose, not a specific event."
+ },
+ "123": {
+  "score": 2,
+  "reason": "This describes a routine setup rather than a significant life event."
+ },
+ "124": {
+  "score": 2,
+  "reason": "A routine activity that provides inspiration but doesn't represent a major life event."
+ },
+ "125": {
+  "score": 3,
+  "reason": "It shows a notable interest but not a life-shaping event."
+ },
+ "126": {
+  "score": 3,
+  "reason": "A notable but not life-shaping event involving a personal connection and positive feeling."
+ },
+ "127": {
+  "score": 3,
+  "reason": "Freestyling with friends is a notable experience but not a life-shaping event."
+ },
+ "128": {
+  "score": 2,
+  "reason": "This describes a supportive relationship but not a distinct life event."
+ },
+ "129": {
+  "score": 3,
+  "reason": "A meaningful but not life-shaping involvement in a music program."
+ },
+ "130": {
+  "score": 4,
+  "reason": "This is a significant event as it highlights a key moment of recognition and collaboration in Calvin's creative journey."
+ },
+ "131": {
+  "score": 2,
+  "reason": "This describes a routine activity rather than a significant life event."
+ },
+ "132": {
+  "score": 3,
+  "reason": "Meeting interesting people at a gala is notable but not a life-shaping event."
+ },
+ "133": {
+  "score": 4,
+  "reason": "An inspiring conversation at a gala represents a meaningful interaction that could stand out in a life story."
+ },
+ "134": {
+  "score": 3,
+  "reason": "A notable hobby achievement but not a life-shaping event."
+ },
+ "135": {
+  "score": 5,
+  "reason": "This is a major high point representing a significant opportunity and personal excitement in Calvin's life."
+ }
+}

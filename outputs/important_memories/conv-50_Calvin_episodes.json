@@ -1,0 +1,496 @@
+{
+ "conv": "conv-50",
+ "speaker": "Calvin",
+ "episodes": [
+  {
+   "episode": 0,
+   "why": "retold",
+   "summary": "Calvin has a creative haven/studio where he pours his heart into making music.",
+   "sessions": [
+    5,
+    6,
+    13,
+    28
+   ],
+   "memories": [
+    {
+     "id": 21,
+     "role": "retelling",
+     "session": 5,
+     "route_type": "musical",
+     "qwen_score": 2,
+     "retold": true,
+     "text": "Calvin is experiencing a creative block with his music and seeks inspiration."
+    },
+    {
+     "id": 23,
+     "role": "central",
+     "session": 6,
+     "route_type": "musical",
+     "qwen_score": 2,
+     "retold": true,
+     "text": "Calvin has a creative haven/studio where he pours his heart into making music."
+    },
+    {
+     "id": 58,
+     "role": "retelling",
+     "session": 13,
+     "route_type": "musical",
+     "qwen_score": 2,
+     "retold": true,
+     "text": "Calvin is busy with his music stuff and mentions having a music studio setup."
+    },
+    {
+     "id": 123,
+     "role": "retelling",
+     "session": 28,
+     "route_type": "musical",
+     "qwen_score": 2,
+     "retold": true,
+     "text": "Calvin has a studio setup where he works, surrounded by music videos, concerts, and documentaries for inspiration."
+    }
+   ]
+  },
+  {
+   "episode": 1,
+   "why": "retold",
+   "summary": "Calvin collaborates with others and surrounds himself with positive energy and passion to stay motivated in his music journey.",
+   "sessions": [
+    3,
+    11,
+    25,
+    26
+   ],
+   "memories": [
+    {
+     "id": 10,
+     "role": "retelling",
+     "session": 3,
+     "route_type": "musical",
+     "qwen_score": 3,
+     "retold": true,
+     "text": "Calvin received advice from a music producer to stay true to himself and sound unique, which he found motivating."
+    },
+    {
+     "id": 50,
+     "role": "central",
+     "session": 11,
+     "route_type": "musical",
+     "qwen_score": 2,
+     "retold": true,
+     "text": "Calvin collaborates with others and surrounds himself with positive energy and passion to stay motivated in his music journey."
+    },
+    {
+     "id": 110,
+     "role": "retelling",
+     "session": 25,
+     "route_type": "musical",
+     "qwen_score": 3,
+     "retold": true,
+     "text": "Listening to struggles people go through inspires Calvin in his music, leading him to dig deeper into capturing feelings."
+    },
+    {
+     "id": 116,
+     "role": "retelling",
+     "session": 26,
+     "route_type": "musical",
+     "qwen_score": 3,
+     "retold": true,
+     "text": "Calvin is passionate about music and performing, finding it like his purpose and passion."
+    }
+   ]
+  },
+  {
+   "episode": 2,
+   "why": "retold",
+   "summary": "Calvin expresses gratitude for Dave's continued support and encouragement in pursuing his dreams.",
+   "sessions": [
+    4,
+    12,
+    22
+   ],
+   "memories": [
+    {
+     "id": 16,
+     "role": "retelling",
+     "session": 4,
+     "route_type": "verbal",
+     "qwen_score": 2,
+     "retold": true,
+     "text": "Calvin acknowledges Dave's guts and ambition and supports him in pursuing his dreams."
+    },
+    {
+     "id": 55,
+     "role": "retelling",
+     "session": 12,
+     "route_type": "verbal",
+     "qwen_score": 2,
+     "retold": true,
+     "text": "Calvin is determined to make his dreams come true and appreciates Dave's support and encouragement."
+    },
+    {
+     "id": 56,
+     "role": "central",
+     "session": 12,
+     "route_type": "verbal",
+     "qwen_score": 2,
+     "retold": true,
+     "text": "Calvin expresses gratitude for Dave's continued support and encouragement in pursuing his dreams."
+    },
+    {
+     "id": 94,
+     "role": "retelling",
+     "session": 22,
+     "route_type": "verbal",
+     "qwen_score": 2,
+     "retold": true,
+     "text": "Calvin supports and encourages Dave, reminding him to stay focused and keep going for his dreams."
+    }
+   ]
+  },
+  {
+   "episode": 3,
+   "why": "both",
+   "summary": "Calvin is excited about the energy from the crowd during the tour and feels lucky to collaborate and perform with Frank Ocean.",
+   "sessions": [
+    7,
+    24,
+    25
+   ],
+   "memories": [
+    {
+     "id": 26,
+     "role": "retelling",
+     "session": 7,
+     "route_type": "musical",
+     "qwen_score": 5,
+     "retold": true,
+     "text": "Calvin recently toured with Frank Ocean and had an amazing experience performing live in Tokyo."
+    },
+    {
+     "id": 100,
+     "role": "central",
+     "session": 24,
+     "route_type": "emotional",
+     "qwen_score": 3,
+     "retold": true,
+     "text": "Calvin is excited about the energy from the crowd during the tour and feels lucky to collaborate and perform with Frank Ocean."
+    },
+    {
+     "id": 103,
+     "role": "retelling",
+     "session": 24,
+     "route_type": "musical",
+     "qwen_score": 4,
+     "retold": false,
+     "text": "Calvin performed in Tokyo during a concert and felt the energy of the crowd was nuts."
+    },
+    {
+     "id": 107,
+     "role": "retelling",
+     "session": 25,
+     "route_type": "musical",
+     "qwen_score": 5,
+     "retold": true,
+     "text": "Calvin is on tour with Frank Ocean and finds it incredible, connecting with the crowd."
+    }
+   ]
+  },
+  {
+   "episode": 4,
+   "why": "significant",
+   "summary": "Calvin recently had a big life change and now has a new mansion.",
+   "sessions": [
+    1
+   ],
+   "memories": [
+    {
+     "id": 0,
+     "role": "central",
+     "session": 1,
+     "route_type": "verbal",
+     "qwen_score": 5,
+     "retold": false,
+     "text": "Calvin recently had a big life change and now has a new mansion."
+    }
+   ]
+  },
+  {
+   "episode": 5,
+   "why": "significant",
+   "summary": "Calvin recently got a new car which is a luxury car and a dream come true for him.",
+   "sessions": [
+    2
+   ],
+   "memories": [
+    {
+     "id": 6,
+     "role": "central",
+     "session": 2,
+     "route_type": "verbal",
+     "qwen_score": 5,
+     "retold": false,
+     "text": "Calvin recently got a new car which is a luxury car and a dream come true for him."
+    }
+   ]
+  },
+  {
+   "episode": 6,
+   "why": "significant",
+   "summary": "Calvin had an incident last week where his place got flooded, but he managed to save his music gear and favorite microphone.",
+   "sessions": [
+    6
+   ],
+   "memories": [
+    {
+     "id": 22,
+     "role": "central",
+     "session": 6,
+     "route_type": "musical",
+     "qwen_score": 4,
+     "retold": false,
+     "text": "Calvin had an incident last week where his place got flooded, but he managed to save his music gear and favorite microphone."
+    }
+   ]
+  },
+  {
+   "episode": 7,
+   "why": "significant",
+   "summary": "Calvin is excited for an upcoming performance in Tokyo this month to showcase his music to a new crowd and expand his following.",
+   "sessions": [
+    6
+   ],
+   "memories": [
+    {
+     "id": 24,
+     "role": "central",
+     "session": 6,
+     "route_type": "musical",
+     "qwen_score": 5,
+     "retold": false,
+     "text": "Calvin is excited for an upcoming performance in Tokyo this month to showcase his music to a new crowd and expand his following."
+    }
+   ]
+  },
+  {
+   "episode": 8,
+   "why": "significant",
+   "summary": "Calvin had a car accident last Friday, but no one was hurt.",
+   "sessions": [
+    9
+   ],
+   "memories": [
+    {
+     "id": 34,
+     "role": "central",
+     "session": 9,
+     "route_type": "verbal",
+     "qwen_score": 5,
+     "retold": false,
+     "text": "Calvin had a car accident last Friday, but no one was hurt."
+    }
+   ]
+  },
+  {
+   "episode": 9,
+   "why": "significant",
+   "summary": "Calvin mentioned living in a Japanese mansion with an epic cityscape view.",
+   "sessions": [
+    10
+   ],
+   "memories": [
+    {
+     "id": 44,
+     "role": "central",
+     "session": 10,
+     "route_type": "sensory",
+     "qwen_score": 4,
+     "retold": false,
+     "text": "Calvin mentioned living in a Japanese mansion with an epic cityscape view."
+    }
+   ]
+  },
+  {
+   "episode": 10,
+   "why": "significant",
+   "summary": "Calvin completed a tour where he performed on a big stage and felt on top of the world.",
+   "sessions": [
+    16
+   ],
+   "memories": [
+    {
+     "id": 68,
+     "role": "central",
+     "session": 16,
+     "route_type": "emotional",
+     "qwen_score": 5,
+     "retold": false,
+     "text": "Calvin completed a tour where he performed on a big stage and felt on top of the world."
+    }
+   ]
+  },
+  {
+   "episode": 11,
+   "why": "significant",
+   "summary": "Calvin had an incredible trip to Japan that he is longing to experience again.",
+   "sessions": [
+    20
+   ],
+   "memories": [
+    {
+     "id": 82,
+     "role": "central",
+     "session": 20,
+     "route_type": "verbal",
+     "qwen_score": 4,
+     "retold": false,
+     "text": "Calvin had an incredible trip to Japan that he is longing to experience again."
+    }
+   ]
+  },
+  {
+   "episode": 12,
+   "why": "significant",
+   "summary": "Calvin recently acquired a new Ferrari and is looking forward to thrilling rides and journeys.",
+   "sessions": [
+    23
+   ],
+   "memories": [
+    {
+     "id": 98,
+     "role": "central",
+     "session": 23,
+     "route_type": "verbal",
+     "qwen_score": 5,
+     "retold": false,
+     "text": "Calvin recently acquired a new Ferrari and is looking forward to thrilling rides and journeys."
+    }
+   ]
+  },
+  {
+   "episode": 13,
+   "why": "significant",
+   "summary": "Calvin has accepted an invitation to perform at an upcoming show in Boston, which he is excited about.",
+   "sessions": [
+    30
+   ],
+   "memories": [
+    {
+     "id": 135,
+     "role": "central",
+     "session": 30,
+     "route_type": "verbal",
+     "qwen_score": 5,
+     "retold": false,
+     "text": "Calvin has accepted an invitation to perform at an upcoming show in Boston, which he is excited about."
+    }
+   ]
+  }
+ ],
+ "nodes": {
+  "21": {
+   "episode": 0,
+   "role": "retelling"
+  },
+  "23": {
+   "episode": 0,
+   "role": "central"
+  },
+  "58": {
+   "episode": 0,
+   "role": "retelling"
+  },
+  "123": {
+   "episode": 0,
+   "role": "retelling"
+  },
+  "10": {
+   "episode": 1,
+   "role": "retelling"
+  },
+  "50": {
+   "episode": 1,
+   "role": "central"
+  },
+  "110": {
+   "episode": 1,
+   "role": "retelling"
+  },
+  "116": {
+   "episode": 1,
+   "role": "retelling"
+  },
+  "16": {
+   "episode": 2,
+   "role": "retelling"
+  },
+  "55": {
+   "episode": 2,
+   "role": "retelling"
+  },
+  "56": {
+   "episode": 2,
+   "role": "central"
+  },
+  "94": {
+   "episode": 2,
+   "role": "retelling"
+  },
+  "26": {
+   "episode": 3,
+   "role": "retelling"
+  },
+  "100": {
+   "episode": 3,
+   "role": "central"
+  },
+  "103": {
+   "episode": 3,
+   "role": "retelling"
+  },
+  "107": {
+   "episode": 3,
+   "role": "retelling"
+  },
+  "0": {
+   "episode": 4,
+   "role": "central"
+  },
+  "6": {
+   "episode": 5,
+   "role": "central"
+  },
+  "22": {
+   "episode": 6,
+   "role": "central"
+  },
+  "24": {
+   "episode": 7,
+   "role": "central"
+  },
+  "34": {
+   "episode": 8,
+   "role": "central"
+  },
+  "44": {
+   "episode": 9,
+   "role": "central"
+  },
+  "68": {
+   "episode": 10,
+   "role": "central"
+  },
+  "82": {
+   "episode": 11,
+   "role": "central"
+  },
+  "98": {
+   "episode": 12,
+   "role": "central"
+  },
+  "135": {
+   "episode": 13,
+   "role": "central"
+  }
+ }
+}

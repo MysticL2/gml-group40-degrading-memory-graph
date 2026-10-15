@@ -1,0 +1,509 @@
+{
+ "conv": "conv-50",
+ "speaker": "Calvin",
+ "settings": {
+  "repeat_min": 0.7,
+  "min_sessions": 3
+ },
+ "groups": [
+  {
+   "group": 0,
+   "important": true,
+   "sessions": [
+    7,
+    14,
+    15,
+    24,
+    25
+   ],
+   "summary": "Calvin recently toured with Frank Ocean and had an amazing experience performing live in Tokyo.",
+   "memories": [
+    {
+     "id": 26,
+     "session": 7,
+     "route_type": "musical",
+     "text": "Calvin recently toured with Frank Ocean and had an amazing experience performing live in Tokyo.",
+     "repeats": [
+      {
+       "id": 60,
+       "similarity": 0.731
+      },
+      {
+       "id": 64,
+       "similarity": 0.735
+      },
+      {
+       "id": 107,
+       "similarity": 0.746
+      }
+     ]
+    },
+    {
+     "id": 60,
+     "session": 14,
+     "route_type": "verbal",
+     "text": "Calvin recently toured with a well-known artist and had a show in Japan.",
+     "repeats": [
+      {
+       "id": 26,
+       "similarity": 0.731
+      }
+     ]
+    },
+    {
+     "id": 64,
+     "session": 15,
+     "route_type": "musical",
+     "text": "Calvin met Frank Ocean at a music festival in Tokyo where they clicked and recorded a song together.",
+     "repeats": [
+      {
+       "id": 26,
+       "similarity": 0.735
+      },
+      {
+       "id": 99,
+       "similarity": 0.76
+      }
+     ]
+    },
+    {
+     "id": 99,
+     "session": 24,
+     "route_type": "verbal",
+     "text": "Calvin started touring with Frank Ocean, which started in August last year after they met at a festival.",
+     "repeats": [
+      {
+       "id": 64,
+       "similarity": 0.76
+      },
+      {
+       "id": 107,
+       "similarity": 0.744
+      }
+     ]
+    },
+    {
+     "id": 100,
+     "session": 24,
+     "route_type": "emotional",
+     "text": "Calvin is excited about the energy from the crowd during the tour and feels lucky to collaborate and perform with Frank Ocean.",
+     "repeats": [
+      {
+       "id": 107,
+       "similarity": 0.816
+      }
+     ]
+    },
+    {
+     "id": 107,
+     "session": 25,
+     "route_type": "musical",
+     "text": "Calvin is on tour with Frank Ocean and finds it incredible, connecting with the crowd.",
+     "repeats": [
+      {
+       "id": 26,
+       "similarity": 0.746
+      },
+      {
+       "id": 99,
+       "similarity": 0.744
+      },
+      {
+       "id": 100,
+       "similarity": 0.816
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "group": 1,
+   "important": true,
+   "sessions": [
+    3,
+    11,
+    25,
+    26
+   ],
+   "summary": "Calvin collaborates with others and surrounds himself with positive energy and passion to stay motivated in his music journey.",
+   "memories": [
+    {
+     "id": 10,
+     "session": 3,
+     "route_type": "musical",
+     "text": "Calvin received advice from a music producer to stay true to himself and sound unique, which he found motivating.",
+     "repeats": [
+      {
+       "id": 50,
+       "similarity": 0.731
+      }
+     ]
+    },
+    {
+     "id": 50,
+     "session": 11,
+     "route_type": "musical",
+     "text": "Calvin collaborates with others and surrounds himself with positive energy and passion to stay motivated in his music journey.",
+     "repeats": [
+      {
+       "id": 10,
+       "similarity": 0.731
+      },
+      {
+       "id": 110,
+       "similarity": 0.708
+      },
+      {
+       "id": 116,
+       "similarity": 0.765
+      }
+     ]
+    },
+    {
+     "id": 110,
+     "session": 25,
+     "route_type": "musical",
+     "text": "Listening to struggles people go through inspires Calvin in his music, leading him to dig deeper into capturing feelings.",
+     "repeats": [
+      {
+       "id": 50,
+       "similarity": 0.708
+      }
+     ]
+    },
+    {
+     "id": 116,
+     "session": 26,
+     "route_type": "musical",
+     "text": "Calvin is passionate about music and performing, finding it like his purpose and passion.",
+     "repeats": [
+      {
+       "id": 50,
+       "similarity": 0.765
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "group": 2,
+   "important": true,
+   "sessions": [
+    5,
+    6,
+    13,
+    28
+   ],
+   "summary": "Calvin has a creative haven/studio where he pours his heart into making music.",
+   "memories": [
+    {
+     "id": 21,
+     "session": 5,
+     "route_type": "musical",
+     "text": "Calvin is experiencing a creative block with his music and seeks inspiration.",
+     "repeats": [
+      {
+       "id": 23,
+       "similarity": 0.764
+      }
+     ]
+    },
+    {
+     "id": 23,
+     "session": 6,
+     "route_type": "musical",
+     "text": "Calvin has a creative haven/studio where he pours his heart into making music.",
+     "repeats": [
+      {
+       "id": 21,
+       "similarity": 0.764
+      },
+      {
+       "id": 58,
+       "similarity": 0.722
+      },
+      {
+       "id": 123,
+       "similarity": 0.777
+      }
+     ]
+    },
+    {
+     "id": 58,
+     "session": 13,
+     "route_type": "musical",
+     "text": "Calvin is busy with his music stuff and mentions having a music studio setup.",
+     "repeats": [
+      {
+       "id": 23,
+       "similarity": 0.722
+      },
+      {
+       "id": 123,
+       "similarity": 0.768
+      }
+     ]
+    },
+    {
+     "id": 123,
+     "session": 28,
+     "route_type": "musical",
+     "text": "Calvin has a studio setup where he works, surrounded by music videos, concerts, and documentaries for inspiration.",
+     "repeats": [
+      {
+       "id": 23,
+       "similarity": 0.777
+      },
+      {
+       "id": 58,
+       "similarity": 0.768
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "group": 3,
+   "important": true,
+   "sessions": [
+    4,
+    12,
+    22
+   ],
+   "summary": "Calvin expresses gratitude for Dave's continued support and encouragement in pursuing his dreams.",
+   "memories": [
+    {
+     "id": 16,
+     "session": 4,
+     "route_type": "verbal",
+     "text": "Calvin acknowledges Dave's guts and ambition and supports him in pursuing his dreams.",
+     "repeats": [
+      {
+       "id": 55,
+       "similarity": 0.747
+      },
+      {
+       "id": 56,
+       "similarity": 0.75
+      }
+     ]
+    },
+    {
+     "id": 55,
+     "session": 12,
+     "route_type": "verbal",
+     "text": "Calvin is determined to make his dreams come true and appreciates Dave's support and encouragement.",
+     "repeats": [
+      {
+       "id": 16,
+       "similarity": 0.747
+      }
+     ]
+    },
+    {
+     "id": 56,
+     "session": 12,
+     "route_type": "verbal",
+     "text": "Calvin expresses gratitude for Dave's continued support and encouragement in pursuing his dreams.",
+     "repeats": [
+      {
+       "id": 16,
+       "similarity": 0.75
+      },
+      {
+       "id": 94,
+       "similarity": 0.718
+      }
+     ]
+    },
+    {
+     "id": 94,
+     "session": 22,
+     "route_type": "verbal",
+     "text": "Calvin supports and encourages Dave, reminding him to stay focused and keep going for his dreams.",
+     "repeats": [
+      {
+       "id": 56,
+       "similarity": 0.718
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "group": 4,
+   "important": false,
+   "sessions": [
+    1,
+    10
+   ],
+   "summary": "Calvin is excited to learn about Japanese culture and is heading to Japan next month.",
+   "memories": [
+    {
+     "id": 1,
+     "session": 1,
+     "route_type": "verbal",
+     "text": "Calvin is excited to learn about Japanese culture and is heading to Japan next month.",
+     "repeats": [
+      {
+       "id": 45,
+       "similarity": 0.703
+      }
+     ]
+    },
+    {
+     "id": 45,
+     "session": 10,
+     "route_type": "verbal",
+     "text": "Calvin expressed excitement about trying the food and checking out the culture in Japan.",
+     "repeats": [
+      {
+       "id": 1,
+       "similarity": 0.703
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "group": 5,
+   "important": false,
+   "sessions": [
+    3,
+    15
+   ],
+   "summary": "Calvin is planning an upcoming trip to Boston after finishing the Frank Ocean tour to explore the music scene there.",
+   "memories": [
+    {
+     "id": 12,
+     "session": 3,
+     "route_type": "musical",
+     "text": "Calvin is planning an upcoming trip to Boston after finishing the Frank Ocean tour to explore the music scene there.",
+     "repeats": [
+      {
+       "id": 66,
+       "similarity": 0.701
+      }
+     ]
+    },
+    {
+     "id": 66,
+     "session": 15,
+     "route_type": "verbal",
+     "text": "Calvin's tour is ending soon and he is heading to Boston.",
+     "repeats": [
+      {
+       "id": 12,
+       "similarity": 0.701
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "group": 6,
+   "important": false,
+   "sessions": [
+    13,
+    18
+   ],
+   "summary": "Calvin appreciates Dave's encouragement and plans to keep working hard on his music.",
+   "memories": [
+    {
+     "id": 59,
+     "session": 13,
+     "route_type": "musical",
+     "text": "Calvin appreciates Dave's encouragement and plans to keep working hard on his music.",
+     "repeats": [
+      {
+       "id": 75,
+       "similarity": 0.713
+      }
+     ]
+    },
+    {
+     "id": 75,
+     "session": 18,
+     "route_type": "musical",
+     "text": "Calvin appreciates positive feedback and views it as a motivation to reach more people with his music.",
+     "repeats": [
+      {
+       "id": 59,
+       "similarity": 0.713
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "group": 7,
+   "important": false,
+   "sessions": [
+    14,
+    24
+   ],
+   "summary": "Calvin had an amazing experience performing for an eager audience in Tokyo and felt it was a magical moment.",
+   "memories": [
+    {
+     "id": 61,
+     "session": 14,
+     "route_type": "emotional",
+     "text": "Calvin had an amazing experience performing for an eager audience in Tokyo and felt it was a magical moment.",
+     "repeats": [
+      {
+       "id": 103,
+       "similarity": 0.736
+      }
+     ]
+    },
+    {
+     "id": 103,
+     "session": 24,
+     "route_type": "musical",
+     "text": "Calvin performed in Tokyo during a concert and felt the energy of the crowd was nuts.",
+     "repeats": [
+      {
+       "id": 61,
+       "similarity": 0.736
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "group": 8,
+   "important": false,
+   "sessions": [
+    16,
+    18
+   ],
+   "summary": "Calvin values being true to himself and his unique style in his music.",
+   "memories": [
+    {
+     "id": 71,
+     "session": 16,
+     "route_type": "musical",
+     "text": "Calvin values being true to himself and his unique style in his music.",
+     "repeats": [
+      {
+       "id": 76,
+       "similarity": 0.807
+      }
+     ]
+    },
+    {
+     "id": 76,
+     "session": 18,
+     "route_type": "musical",
+     "text": "Calvin values making a difference and sharing his own story through music.",
+     "repeats": [
+      {
+       "id": 71,
+       "similarity": 0.807
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
