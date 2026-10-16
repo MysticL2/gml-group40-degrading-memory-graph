@@ -54,7 +54,9 @@ python download_data.py
 
   Both lists are then checked by hand, and the kept memories are grouped into **episodes**: one event or theme, however many facts tell it. Without this, one event told six times (Calvin touring with Frank Ocean) would count as six important memories. Each retold group becomes one episode, and every other kept memory is its own episode unless the review joins it to another one. Each episode has one **central** memory, the one most similar to the rest; the others are **retellings**. Every episode also says why it is important: retold, significant or both.
 
-  Done for Calvin: 26 memories in 14 episodes. Saved in `outputs/important_memories/conv-50_Calvin_episodes.json`, with a `nodes` part (memory id -> episode and role) to join with the graph.
+  All retellings of one memory say the same thing, so they should decay alike: keep all of a retold group or none of it. The script warns when a review keeps only part of one.
+
+  Done for Calvin: 29 memories in 14 episodes. Saved in `outputs/important_memories/conv-50_Calvin_episodes.json`, with a `nodes` part (memory id -> episode and role) to join with the graph.
 
 - **Recall attempts:** the dataset has questions like "When was Calvin's concert in Tokyo?". Each one points to the memories it is about (62 of Calvin's 136 memories have at least one). We keep them as attempts to remember. Trick questions (category 5, which ask about the wrong person on purpose) and questions only about the other speaker are skipped.
 

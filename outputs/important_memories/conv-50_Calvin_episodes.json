@@ -4,6 +4,83 @@
  "episodes": [
   {
    "episode": 0,
+   "why": "both",
+   "summary": "Calvin recently toured with Frank Ocean and had an amazing experience performing live in Tokyo.",
+   "sessions": [
+    7,
+    14,
+    15,
+    24,
+    25
+   ],
+   "memories": [
+    {
+     "id": 26,
+     "role": "central",
+     "session": 7,
+     "route_type": "musical",
+     "qwen_score": 5,
+     "retold": true,
+     "text": "Calvin recently toured with Frank Ocean and had an amazing experience performing live in Tokyo."
+    },
+    {
+     "id": 60,
+     "role": "retelling",
+     "session": 14,
+     "route_type": "verbal",
+     "qwen_score": 5,
+     "retold": true,
+     "text": "Calvin recently toured with a well-known artist and had a show in Japan."
+    },
+    {
+     "id": 64,
+     "role": "retelling",
+     "session": 15,
+     "route_type": "musical",
+     "qwen_score": 5,
+     "retold": true,
+     "text": "Calvin met Frank Ocean at a music festival in Tokyo where they clicked and recorded a song together."
+    },
+    {
+     "id": 99,
+     "role": "retelling",
+     "session": 24,
+     "route_type": "verbal",
+     "qwen_score": 5,
+     "retold": true,
+     "text": "Calvin started touring with Frank Ocean, which started in August last year after they met at a festival."
+    },
+    {
+     "id": 100,
+     "role": "retelling",
+     "session": 24,
+     "route_type": "emotional",
+     "qwen_score": 3,
+     "retold": true,
+     "text": "Calvin is excited about the energy from the crowd during the tour and feels lucky to collaborate and perform with Frank Ocean."
+    },
+    {
+     "id": 103,
+     "role": "retelling",
+     "session": 24,
+     "route_type": "musical",
+     "qwen_score": 4,
+     "retold": false,
+     "text": "Calvin performed in Tokyo during a concert and felt the energy of the crowd was nuts."
+    },
+    {
+     "id": 107,
+     "role": "retelling",
+     "session": 25,
+     "route_type": "musical",
+     "qwen_score": 5,
+     "retold": true,
+     "text": "Calvin is on tour with Frank Ocean and finds it incredible, connecting with the crowd."
+    }
+   ]
+  },
+  {
+   "episode": 1,
    "why": "retold",
    "summary": "Calvin has a creative haven/studio where he pours his heart into making music.",
    "sessions": [
@@ -52,7 +129,7 @@
    ]
   },
   {
-   "episode": 1,
+   "episode": 2,
    "why": "retold",
    "summary": "Calvin collaborates with others and surrounds himself with positive energy and passion to stay motivated in his music journey.",
    "sessions": [
@@ -101,7 +178,7 @@
    ]
   },
   {
-   "episode": 2,
+   "episode": 3,
    "why": "retold",
    "summary": "Calvin expresses gratitude for Dave's continued support and encouragement in pursuing his dreams.",
    "sessions": [
@@ -145,54 +222,6 @@
      "qwen_score": 2,
      "retold": true,
      "text": "Calvin supports and encourages Dave, reminding him to stay focused and keep going for his dreams."
-    }
-   ]
-  },
-  {
-   "episode": 3,
-   "why": "both",
-   "summary": "Calvin is excited about the energy from the crowd during the tour and feels lucky to collaborate and perform with Frank Ocean.",
-   "sessions": [
-    7,
-    24,
-    25
-   ],
-   "memories": [
-    {
-     "id": 26,
-     "role": "retelling",
-     "session": 7,
-     "route_type": "musical",
-     "qwen_score": 5,
-     "retold": true,
-     "text": "Calvin recently toured with Frank Ocean and had an amazing experience performing live in Tokyo."
-    },
-    {
-     "id": 100,
-     "role": "central",
-     "session": 24,
-     "route_type": "emotional",
-     "qwen_score": 3,
-     "retold": true,
-     "text": "Calvin is excited about the energy from the crowd during the tour and feels lucky to collaborate and perform with Frank Ocean."
-    },
-    {
-     "id": 103,
-     "role": "retelling",
-     "session": 24,
-     "route_type": "musical",
-     "qwen_score": 4,
-     "retold": false,
-     "text": "Calvin performed in Tokyo during a concert and felt the energy of the crowd was nuts."
-    },
-    {
-     "id": 107,
-     "role": "retelling",
-     "session": 25,
-     "route_type": "musical",
-     "qwen_score": 5,
-     "retold": true,
-     "text": "Calvin is on tour with Frank Ocean and finds it incredible, connecting with the crowd."
     }
    ]
   },
@@ -388,67 +417,79 @@
   }
  ],
  "nodes": {
-  "21": {
-   "episode": 0,
-   "role": "retelling"
-  },
-  "23": {
-   "episode": 0,
-   "role": "central"
-  },
-  "58": {
-   "episode": 0,
-   "role": "retelling"
-  },
-  "123": {
-   "episode": 0,
-   "role": "retelling"
-  },
-  "10": {
-   "episode": 1,
-   "role": "retelling"
-  },
-  "50": {
-   "episode": 1,
-   "role": "central"
-  },
-  "110": {
-   "episode": 1,
-   "role": "retelling"
-  },
-  "116": {
-   "episode": 1,
-   "role": "retelling"
-  },
-  "16": {
-   "episode": 2,
-   "role": "retelling"
-  },
-  "55": {
-   "episode": 2,
-   "role": "retelling"
-  },
-  "56": {
-   "episode": 2,
-   "role": "central"
-  },
-  "94": {
-   "episode": 2,
-   "role": "retelling"
-  },
   "26": {
-   "episode": 3,
+   "episode": 0,
+   "role": "central"
+  },
+  "60": {
+   "episode": 0,
+   "role": "retelling"
+  },
+  "64": {
+   "episode": 0,
+   "role": "retelling"
+  },
+  "99": {
+   "episode": 0,
    "role": "retelling"
   },
   "100": {
-   "episode": 3,
-   "role": "central"
+   "episode": 0,
+   "role": "retelling"
   },
   "103": {
-   "episode": 3,
+   "episode": 0,
    "role": "retelling"
   },
   "107": {
+   "episode": 0,
+   "role": "retelling"
+  },
+  "21": {
+   "episode": 1,
+   "role": "retelling"
+  },
+  "23": {
+   "episode": 1,
+   "role": "central"
+  },
+  "58": {
+   "episode": 1,
+   "role": "retelling"
+  },
+  "123": {
+   "episode": 1,
+   "role": "retelling"
+  },
+  "10": {
+   "episode": 2,
+   "role": "retelling"
+  },
+  "50": {
+   "episode": 2,
+   "role": "central"
+  },
+  "110": {
+   "episode": 2,
+   "role": "retelling"
+  },
+  "116": {
+   "episode": 2,
+   "role": "retelling"
+  },
+  "16": {
+   "episode": 3,
+   "role": "retelling"
+  },
+  "55": {
+   "episode": 3,
+   "role": "retelling"
+  },
+  "56": {
+   "episode": 3,
+   "role": "central"
+  },
+  "94": {
    "episode": 3,
    "role": "retelling"
   },

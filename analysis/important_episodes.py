@@ -97,6 +97,9 @@ def episodes(person, kept, groups_path):
     together.add_nodes_from(kept)
     for g in groups:  # a retold group is one episode
         members = [m["id"] for m in g["memories"] if m["id"] in kept]
+        dropped = [m["id"] for m in g["memories"] if m["id"] not in kept]
+        if members and dropped:  # retellings of one memory should decay alike, so keep all or none
+            print(f"Warning: retold group {g['group']} is only partly kept; keep = no for {dropped}")
         together.add_edges_from(zip(members, members[1:]))
     for i, row in kept.items():  # joined by hand
         other = row.get("same_episode_as", "").strip()
