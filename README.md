@@ -48,6 +48,16 @@ python download_data.py
 
 - **Which person:** we use **Calvin** (conv-50). His memories are spread most evenly over the 4 route labels, so every route has memories to test. See [DECISIONS.md](DECISIONS.md).
 
+- **Important episodes:** some memories matter more to a person than others. We find them in two ways:
+  - **retold:** the person tells the same memory again in different sessions. Two memories are the same when their topic similarity is at least 0.7 and they come from different sessions (one remark is often split into several facts within one session, which is not a retelling). A memory told in 3 or more sessions is important. In memory, what is rehearsed is kept better.
+  - **significant:** what happened matters, even if it is told only once: a high point, a low point or a turning point in the person's life story [McAdams, 2001], such as Calvin's car accident. `qwen3:8b` scores each memory from 1 to 5, seeing only that one memory, so it cannot count retellings and the two ways stay separate. A score of 4 or more is significant.
+
+  Both lists are then checked by hand, and the kept memories are grouped into **episodes**: one event or theme, however many facts tell it. Without this, one event told six times (Calvin touring with Frank Ocean) would count as six important memories. Each retold group becomes one episode, and every other kept memory is its own episode unless the review joins it to another one. Each episode has one **central** memory, the one most similar to the rest; the others are **retellings**. Every episode also says why it is important: retold, significant or both.
+
+  All retellings of one memory say the same thing, so they should decay alike: keep all of a retold group or none of it. The script warns when a review keeps only part of one.
+
+  Done for Calvin: 29 memories in 14 episodes. Saved in `outputs/important_memories/conv-50_Calvin_episodes.json`, with a `nodes` part (memory id -> episode and role) to join with the graph.
+
 - **Recall attempts:** the dataset has questions like "When was Calvin's concert in Tokyo?". Each one points to the memories it is about (62 of Calvin's 136 memories have at least one). We keep them as attempts to remember. Trick questions (category 5, which ask about the wrong person on purpose) and questions only about the other speaker are skipped.
 
     **Why:** if the model saw the damaged graph directly, it could read the answer from the links (no links left = lost, weak links = hard to reach). Instead, the simulator "asks" these questions on the damaged graph, and the model only sees which ones were answered. A failed question can mean the memory is lost or just hard to reach, and the model has to look at the neighbouring memories to tell which. That is why a graph model is needed.
@@ -107,6 +117,18 @@ python src/label_types.py Melanie
 ```
 Labels are done for all 20 people.
 
+**7. Find the important episodes of a person**
+
+Done for Calvin. For someone else, run the three steps in order (step 2 needs Ollama, like the labels):
+```bash
+python analysis/repeated_memories.py Melanie     # memories retold across sessions
+python analysis/significance_qwen.py Melanie     # LLM significance score per memory (a few minutes)
+python analysis/important_episodes.py Melanie    # first run: makes the review file and stops
+```
+The first run of `important_episodes.py` makes `outputs/important_memories/<conv>_<person>_review.csv`, with every memory that is retold or significant. Fill in its `keep` column (yes / no) by hand, and, to put two memories in one episode, the id of the other memory in `same_episode_as`. Then run `important_episodes.py` again. It never overwrites the review file. It saves:
+- `important_memories/<conv>_<person>_episodes.json`: the episodes, their memories and why each is important
+- `figures/<conv>_<person>_episodes.png`: one colour per episode, its central memory large and numbered
+
 ## Code overview
 | File | What it does |
 |---|---|
@@ -121,6 +143,9 @@ Labels are done for all 20 people.
 | `analysis/term_report.py` | Numbers about the term links for all 20 people. Changes nothing in the graph |
 | `analysis/term_options.py` | Compares the link rules we tried, for one person. Changes nothing in the graph |
 | `analysis/label_spread.py` | How evenly each person's memories are spread over the 4 route labels |
+| `analysis/repeated_memories.py` | Finds the memories a person retells across sessions. Changes nothing in the graph |
+| `analysis/significance_qwen.py` | Scores how significant each memory is with `qwen3:8b`. Changes nothing in the graph |
+| `analysis/important_episodes.py` | Groups the hand-checked important memories into episodes. Changes nothing in the graph |
 | `DECISIONS.md` | What we decided and what is still open |
 
 ## Troubleshooting
@@ -136,11 +161,13 @@ Labels are done for all 20 people.
 - Labels are not hand checked yet. Emotional vs. verbal is the least reliable.
 - Music is rare for most people (0 to 6 musical memories). Four people have many: Calvin 52, Jon 45, Dave 25, Gina 24. For Calvin, 49 of the 52 come from the word check, not the LLM.
 - Even for Calvin, emotional (11) and sensory (8) memories are few.
+- The settings for important episodes (similarity 0.7, 3 sessions, score 4) were picked by looking at Calvin only. For Calvin most important episodes are about music, so importance and the musical label overlap.
 
 ## References
 - Anderson, J. R. (1974). Retrieval of propositional information from long-term memory. *Cognitive Psychology*, 6(4), 451–474.
 - Collins, A. M., & Loftus, E. F. (1975). A spreading-activation theory of semantic processing. *Psychological Review*, 82(6), 407–428.
 - Kahana, M. J. (1996). Associative retrieval processes in free recall. *Memory & Cognition*, 24(1), 103–109.
 - Maharana, A., Lee, D.-H., Tulyakov, S., Bansal, M., Barbieri, F., & Fang, Y. (2024). Evaluating very long-term conversational memory of LLM agents. *ACL 2024*.
+- McAdams, D. P. (2001). The psychology of life stories. *Review of General Psychology*, 5(2), 100–122.
 - Reimers, N., & Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *EMNLP-IJCNLP 2019*.
 - Spärck Jones, K. (1972). A statistical interpretation of term specificity and its application in retrieval. *Journal of Documentation*, 28(1), 11–21.
