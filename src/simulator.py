@@ -1,0 +1,424 @@
+"""Damage simulator that damages a person's healthy memory graph and also returns what the model can
+see. One class is defined, Simulator, to make it easy to configure and run the sim. Each rule is
+informed by literature.
+
+- rule 1: the later the session a memory comes from, the more damage it starts with
+- rule 2: retold and significant memories (and musical or emotional ones, if switched on) are tougher
+- rule 3: damage leaks to linked memories for a few rounds and only ever grows
+- rule 4: recall without any cue first (free recall), then with the strongest working link as a
+cue, which gives each memory its label (accessible, hard or lost)
+
+You can configure the sim with the settings of the Simulator constructor. The values were picked by
+us, and the constructor's docstring gives a reason where we have one. The target label shares per
+severity are picked by us too. The overall damage level and the erase threshold are not set by hand.
+calibrate() picks them so the labels hit the target shares of the chosen severity, which keeps runs
+comparable.
+
+Usage example:
+    sim = Simulator(add_importance(load_graph()), leak=0.6)
+    run = sim.run("medium", seed=0)
+For more examples, look at tests/test_simulator.py.
+"""
+import json
+import math
+import os
+from collections import Counter
+from types import SimpleNamespace
+
+import numpy as np
+
+LABELS = ("accessible", "hard", "lost")
+
+# target share of accessible, hard and lost memories per severity
+SEVERITY = {
+    "mild": (0.70, 0.20, 0.10),
+    "medium": (0.50, 0.30, 0.20),
+    "severe": (0.30, 0.30, 0.40),
+}
+
+
+def add_importance(g):
+    """Adds Vedant's retold groups and qwen3 significance scores to the memories.
+
+    retold: True when the memory belongs to a group that was told in at least 3 sessions
+    significance: 1 to 5
+    """
+    # files with this person's retold groups and significance scores
+    name = f"{g.graph['conv']}_{g.graph['speaker']}"
+    repeats = os.path.join("outputs", "important_memories", f"{name}_repeats.json")
+    scores = os.path.join("outputs", "significance_qwen3", f"{name}.json")
+
+    # read the retold memories and the significance scores
+    retold = set()
+    for group in json.load(open(repeats))["groups"]:
+        if group["important"]:
+            retold.update(entry["id"] for entry in group["memories"])
+    significance = json.load(open(scores))
+
+    # store both on every memory
+    for node in g.nodes:
+        g.nodes[node]["retold"] = node in retold
+        g.nodes[node]["significance"] = significance[str(node)]["score"]
+    return g
+
+
+def label_shares(labels):
+    """The share of memories with each label, for example:
+    {"accessible": 0.5, "hard": 0.3, "lost": 0.2}."""
+    counts = Counter(labels.values())
+    return {label: counts[label] / len(labels) for label in LABELS}
+
+
+class Simulator:
+    def __init__(
+            self,
+            g,
+            # Rule 1
+            recency_floor=0.1,
+            seed_noise=0.5,
+            # Rule 2
+            t_retold=0.3,
+            t_significance=0.1,
+            t_musical=0.0,
+            t_emotional=0.0,
+            t_max=0.9,
+            # Rule 3
+            rounds=5,
+            leak=0.3,
+            # Rule 4
+            free_recall_threshold=0.6,
+            cue_threshold=0.2,
+            # Recall tries
+            observed=0.2,
+            tries=5,
+            try_noise=0.05,
+            # Random control
+            shuffle_damage=False
+        ):
+        """
+        Rule 1, memories from later sessions start with more damage (Ribot, Stramba-Badiale et al.):
+        recency_floor: damage in the first session, above 0 so old memories can get damage too
+        seed_noise: how much the starting damage differs between runs. At 0.5 two runs agree on
+            about 70% of labels, at 0.2 it was 86% and runs were too alike
+
+        Rule 2, tougher memories keep less of the damage that reaches them:
+        t_retold: toughness of retold memories, since memories recalled often hold up better
+            (Müller et al.)
+        t_significance: toughness from the significance score, weak since emotion helps memory in
+            some studies and hurts it in others (De Vita et al.)
+        t_musical: toughness of musical memories, off since the sources disagree and are about
+            songs, not life memories tied to music. "musical memory is surprisingly robust"
+            (Jacobsen et al.) but "explicit musical memory, or the recognition of familiar or
+            unfamiliar melodies, is typically impaired" (Baird and Samson)
+        t_emotional: toughness of emotional memories, off since significance already covers this
+        t_max: highest toughness, below 1 so no memory is immune
+
+        Rule 3, damage leaks to linked memories (Raj et al.):
+        rounds: how many rounds the damage leaks
+        leak: share of the neighbours' damage a memory takes on each round
+
+        Rule 4, free recall first, then a cue (Tulving and Pearlstone, Grober and Buschke):
+        free_recall_threshold: strength (1 - damage) a memory needs to come back without a cue
+        cue_threshold: strength a link needs to work as a cue, the strongest working link is used
+
+        Recall tries, which the model gets to see:
+        observed: share of memories that get tries, only ones with a question (midterm plan 1 in 5)
+        tries: tries per observed memory (midterm plan 5)
+        try_noise: how gradually a try's chance of working changes around the thresholds, smaller
+            is sharper. At 0.05 accessible memories come back freely in about 83% of tries, close
+            to the 90% in our midterm plan. At 0.1 the tries were much noisier
+
+        shuffle_damage: this is for the random control, it shuffles the final damage across
+            memories before the cue test, to check if realistic damage is easier by construction
+        """
+        # store the settings
+        self.recency_floor = recency_floor
+        self.seed_noise = seed_noise
+        self.t_retold = t_retold
+        self.t_significance = t_significance
+        self.t_musical = t_musical
+        self.t_emotional = t_emotional
+        self.t_max = t_max
+        self.rounds = rounds
+        self.leak = leak
+        self.free_recall_threshold = free_recall_threshold
+        self.cue_threshold = cue_threshold
+        self.observed = observed
+        self.tries = tries
+        self.try_noise = try_noise
+        self.shuffle_damage = shuffle_damage
+
+        # store the graph, its link weights and a random generator (run() reseeds it)
+        self.g = g
+        self.rng = np.random.default_rng(0)
+        self.weights = self.combine_link_types()
+
+        # build the matrix that averages over a memory's neighbours, weighted by link weight
+        position = {node: index for index, node in enumerate(self.g.nodes)}
+        matrix = np.zeros((len(self.g), len(self.g)))
+        for (node_a, node_b), weight in self.weights.items():
+            matrix[position[node_a], position[node_b]] = weight
+            matrix[position[node_b], position[node_a]] = weight
+
+        # divide each row by its total so it sums to 1, a memory without links keeps a row of zeros
+        totals = matrix.sum(axis=1, keepdims=True)
+        totals[totals == 0] = 1
+        self.neighbour_average = matrix / totals
+
+    def run(self, severity="medium", seed=0):
+        """One damage run with the given severity (mild, medium or severe) and random seed.
+
+        Returns an object with these attributes:
+            labels: label per memory (accessible, hard or lost)
+            cue: for each hard memory, the neighbour whose link is the cue to try
+            observed: the memories that got recall tries
+            tries: the tries per observed memory, each "free_recall" (came back without a cue),
+                "cued_recall" (came back with the cue) or "no_recall" (did not come back)
+            damage: final damage per memory
+            toughness: toughness per memory
+            strength: strength per link after the damage
+            broken: the links whose strength fell below cue_threshold
+            label_shares: share of memories with each label
+            severity, level, erase_threshold: how this run was set up
+        """
+        # reseed
+        self.rng = np.random.default_rng(seed)
+
+        # rule 1
+        seed_damage = self.newest_first()
+
+        # rule 2
+        toughness = self.resistance()
+
+        # calibrate the level and erase threshold so the labels hit the target shares of the chosen severity
+        level, erase_threshold = self.calibrate(seed_damage, toughness, SEVERITY[severity])
+
+        # rule 3, optionally shuffle the damage for the random control
+        damage = self.spread(seed_damage, toughness, level)
+        if self.shuffle_damage:
+            damage = self.rng.permutation(damage)
+
+        # rule 4
+        labels, cue, strength, broken = self.cue_test(damage, erase_threshold)
+
+        # recall tries
+        observed, tries = self.recall_tries(damage, strength, erase_threshold)
+
+        return SimpleNamespace(
+            severity=severity,
+            level=level,
+            erase_threshold=erase_threshold,
+            damage=dict(zip(self.g.nodes, damage)),
+            toughness=dict(zip(self.g.nodes, toughness)),
+            labels=labels,
+            cue=cue,
+            strength=strength,
+            broken=broken,
+            observed=observed,
+            tries=tries,
+            label_shares=label_shares(labels)
+        )
+
+    def combine_link_types(self):
+        """One weight per link from 0.5 to 1, for how strongly the two memories are associated.
+
+        Each type's value is the chance that one memory brings up the other through that type. The
+        weight is the chance that at least one type does, taking the types as independent. Term
+        weights are scaled to 0.5 to 1 first, so each healthy link is a cue.
+        """
+        # every link as (node_a, node_b, types), with types like {"topic": 0.63, "term": 3.5}
+        edges = self.g.edges(data="types")
+
+        # scale the term weights to 0.5 to 1, like topic similarity
+        terms = [types["term"] for _, _, types in edges if "term" in types]
+        low, high = min(terms, default=0.0), max(terms, default=1.0)
+        scale_term = lambda value: 0.5 + 0.5 * (value - low) / max(high - low, 1e-9)
+
+        # combine the types into the chance that at least one brings up the other memory
+        weights = {}
+        for node_a, node_b, types in edges:
+            # the chance that one memory brings up the other through each type
+            chances = dict(types)
+            if "term" in chances:
+                chances["term"] = scale_term(chances["term"])
+
+            # the chance that no type brings it up, the weight is 1 minus that
+            none_brings_up = math.prod(1 - chance for chance in chances.values())
+            weights[node_a, node_b] = 1 - none_brings_up
+        return weights
+
+    def newest_first(self):
+        """Rule 1: seed damage between 0 and 1, from recency_floor in the first session up to 1 in
+        the last, with noise."""
+        # where each memory's session lies, from 0 for the first session to 1 for the last (all 0
+        # when there is only one session)
+        sessions = np.array([self.g.nodes[node]["session"] for node in self.g.nodes], dtype=float)
+        position = (sessions - sessions.min()) / max(sessions.max() - sessions.min(), 1.0)
+
+        # seed damage rises evenly from recency_floor in the first session to 1 in the last
+        seed_damage = self.recency_floor + (1 - self.recency_floor) * position
+
+        # add noise, so runs differ
+        seed_damage *= np.exp(self.rng.normal(0, self.seed_noise, len(self.g)))
+        return np.clip(seed_damage, 0, 1)
+
+    def resistance(self):
+        """Rule 2: toughness between 0 and t_max. Damage that reaches a memory is scaled by
+        (1 - toughness)."""
+        # add up the toughness from each source
+        toughness = []
+        for _, attributes in self.g.nodes(data=True):
+            # significance runs from 1 to 5, which gives 0 for a 1 and all of t_significance for a 5
+            total = self.t_significance * (attributes.get("significance", 1) - 1) / 4
+            if attributes.get("retold"):
+                total += self.t_retold
+            if attributes.get("label") == "musical":
+                total += self.t_musical
+            if attributes.get("label") == "emotional":
+                total += self.t_emotional
+            toughness.append(total)
+
+        # cap the toughness at t_max, so no memory is immune
+        return np.clip(np.array(toughness, dtype=float), 0, self.t_max)
+
+    def spread(self, seed_damage, toughness, level):
+        """Rule 3: starts from the seed damage, then every round each memory takes on part of its
+        neighbours' damage.
+
+        The part is a weighted average over its links, scaled by leak and its own toughness. Damage
+        only grows and stays between 0 and 1.
+        """
+        # start from the seed damage, scaled by the damage level and lowered by toughness
+        damage = np.clip(level * (1 - toughness) * seed_damage, 0, 1)
+
+        # each round, every memory takes on leak times its neighbours' average damage, lowered by
+        # its toughness
+        for _ in range(self.rounds):
+            leaked_in = self.leak * (1 - toughness) * (self.neighbour_average @ damage)
+            damage = np.clip(damage + leaked_in, 0, 1)
+        return damage
+
+    def best_link(self, node, strength):
+        """The strongest link from node to a neighbour, as (strength, neighbour), or (0.0, None)
+        when the node has no links."""
+        # every neighbour with the strength of its link, stored once as (node, neighbour) or the
+        # other way round
+        links = []
+        for neighbour in self.g.neighbors(node):
+            link = (node, neighbour) if (node, neighbour) in strength else (neighbour, node)
+            links.append((strength[link], neighbour))
+        return max(links, default=(0.0, None))
+
+    def cue_test(self, damage, erase_threshold):
+        """Rule 4: labels from free recall first, then the strongest working link as a cue.
+
+        accessible: strength (1 - damage) of at least free_recall_threshold
+        hard: not accessible and not erased, but some link still has a strength of at least
+            cue_threshold
+        lost: erased (damage of at least erase_threshold), or no link works as a cue
+
+        A link's strength is its weight times (1 - damage) at both ends. Below cue_threshold the
+        link is broken. Returns (labels, cue, strength, broken).
+        """
+        # compute the link strengths after the damage and find the broken links
+        damage_of = dict(zip(self.g.nodes, damage))
+        strength = {}
+        for (node_a, node_b), weight in self.weights.items():
+            intact_a = 1 - damage_of[node_a]
+            intact_b = 1 - damage_of[node_b]
+            strength[node_a, node_b] = weight * intact_a * intact_b
+        broken = {link for link, value in strength.items() if value < self.cue_threshold}
+
+        # label every memory, and remember the cue for the hard ones
+        labels, cue = {}, {}
+        for node in self.g.nodes:
+            best_strength, neighbour = self.best_link(node, strength)
+            if damage_of[node] >= erase_threshold:
+                labels[node] = "lost"
+            elif 1 - damage_of[node] >= self.free_recall_threshold:
+                labels[node] = "accessible"
+            elif best_strength >= self.cue_threshold:
+                labels[node] = "hard"
+                cue[node] = neighbour
+            else:
+                labels[node] = "lost"
+        return labels, cue, strength, broken
+
+    def recall_tries(self, damage, strength, erase_threshold):
+        """This is what the model gets to see: recall tries for a share of the memories that have a
+        question.
+
+        Each try is "free_recall" when the memory comes back without a cue, "cued_recall" when it
+        only comes back with the neighbour on its strongest link as a cue, and "no_recall" when it
+        does not come back. The tries use the same strengths as the labels, plus noise. Returns
+        (observed, tries).
+        """
+        # pick the observed memories among those with a question
+        asked = [node for node in self.g.nodes if self.g.nodes[node].get("questions")]
+        count = min(len(asked), round(self.observed * len(self.g)))
+        picked = self.rng.choice(asked, size=count, replace=False)
+        observed = sorted(picked.tolist())
+
+        # the chance that a try works, which rises from 0 to 1 as the margin above a threshold grows
+        sigmoid = lambda margin: 1 / (1 + np.exp(-margin / self.try_noise))
+
+        # make the tries of each observed memory
+        damage_of = dict(zip(self.g.nodes, damage))
+        tries = {}
+        for node in observed:
+            # an erased memory is never recalled
+            if damage_of[node] >= erase_threshold:
+                tries[node] = ["no_recall"] * self.tries
+                continue
+
+            # every try goes for free recall first, then for recall with the cue
+            best_strength, _ = self.best_link(node, strength)
+            p_free = sigmoid(1 - damage_of[node] - self.free_recall_threshold)
+            p_cue = sigmoid(best_strength - self.cue_threshold)
+            tries[node] = []
+            for _ in range(self.tries):
+                if self.rng.random() < p_free:
+                    tries[node].append("free_recall")
+                elif self.rng.random() < p_cue:
+                    tries[node].append("cued_recall")
+                else:
+                    tries[node].append("no_recall")
+        return observed, tries
+
+    def calibrate(self, seed_damage, toughness, targets):
+        """Picks the damage level so the accessible share hits its target, then the erase threshold
+        so the lost share does. Erasing never touches accessible memories, so the second search
+        keeps the accessible share. Returns (level, erase_threshold)."""
+        accessible, _, lost = targets
+        # each search halves its range this many times, which narrows it down to about 1e-11
+        steps = 40
+        # a damage level that leaves no memory accessible, so every target lies below it
+        max_level = 10.0
+        # damage never goes above 1, so this erase threshold erases nothing
+        nothing_erased = 1.01
+        # accessible memories have at most 1 - free_recall_threshold damage, so the erase
+        # threshold stays above that
+        lowest_erase = 1 - self.free_recall_threshold
+
+        # search for the damage level that hits the accessible share, with nothing erased
+        low, high = 0.0, max_level
+        for _ in range(steps):
+            level = (low + high) / 2
+            damage = self.spread(seed_damage, toughness, level)
+            labels = self.cue_test(damage, nothing_erased)[0]
+            if label_shares(labels)["accessible"] > accessible:
+                low = level
+            else:
+                high = level
+
+        # search for the erase threshold that hits the lost share, at the damage of that level
+        damage = self.spread(seed_damage, toughness, level)
+        low, high = lowest_erase, nothing_erased
+        for _ in range(steps):
+            erase_threshold = (low + high) / 2
+            labels = self.cue_test(damage, erase_threshold)[0]
+            if label_shares(labels)["lost"] > lost:
+                low = erase_threshold
+            else:
+                high = erase_threshold
+        return level, erase_threshold

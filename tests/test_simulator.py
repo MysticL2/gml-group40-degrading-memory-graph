@@ -1,0 +1,75 @@
+"""Tests for the damage simulator on small made-up graphs. Run from the main folder: python -m unittest discover tests"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+import networkx as nx
+import numpy as np
+
+from src.simulator import Simulator
+
+
+def graph(sessions, links=(), **extra):
+    """Memories 0..n-1 with the given sessions, conversation links between the given pairs,
+    and extra node attributes given as {attribute: {node: value}}."""
+    g = nx.Graph(conv="test", speaker="Test")
+    for node, session in enumerate(sessions):
+        g.add_node(node, session=session, questions=["q"])
+    for node_a, node_b in links:
+        g.add_edge(node_a, node_b, types={"conversation": 1.0})
+    for name, values in extra.items():
+        for node, value in values.items():
+            g.nodes[node][name] = value
+    return g
+
+
+class TestRules(unittest.TestCase):
+    def test_newer_memories_get_more_seed_damage(self):
+        seed = Simulator(graph([1, 5, 10]), seed_noise=0).newest_first()
+        self.assertLess(seed[0], seed[1])
+        self.assertLess(seed[1], seed[2])
+
+    def test_retold_memories_get_less_damage(self):
+        # 1 and 2 are both in the newest session, only 1 is retold
+        sim = Simulator(graph([1, 10, 10], retold={1: True, 2: False}), seed_noise=0)
+        damage = sim.spread(sim.newest_first(), sim.resistance(), 0.5)
+        self.assertLess(damage[1], damage[2])
+
+    def test_damage_leaks_to_linked_memories_only(self):
+        # memories 0 and 2 are both in the first session (same seed), and only 0 is linked to the damaged 1
+        sim = Simulator(graph([1, 10, 1], links=[(0, 1)]), seed_noise=0)
+        seed = sim.newest_first()
+        damage = sim.spread(seed, sim.resistance(), 0.5)
+        self.assertGreater(damage[0], damage[2])
+        self.assertAlmostEqual(damage[2], 0.5 * seed[2])
+
+    def test_hard_to_reach_needs_a_working_cue(self):
+        # 0 and 2 are equally damaged, but only 0 has a healthy neighbour to act as a cue
+        sim = Simulator(graph([1, 1, 1], links=[(0, 1)]))
+        labels, cue, _, _ = sim.cue_test(np.array([0.5, 0.0, 0.5]), 0.9)
+        self.assertEqual(labels, {0: "hard", 1: "accessible", 2: "lost"})
+        self.assertEqual(cue, {0: 1})
+
+    def test_unknown_setting_is_an_error(self):
+        with self.assertRaises(TypeError):
+            Simulator(graph([1]), leek=0.5)
+
+
+class TestCalibration(unittest.TestCase):
+    def test_labels_hit_the_severity_shares(self):
+        rng = np.random.default_rng(0)
+        g = nx.relabel_nodes(nx.connected_watts_strogatz_graph(120, 6, 0.2, seed=0), int)
+        for node in g.nodes:
+            g.nodes[node].update(session=int(rng.integers(1, 30)), questions=["q"])
+        for node_a, node_b in g.edges:
+            g[node_a][node_b]["types"] = {"topic": float(rng.uniform(0.5, 1.0))}
+        sim = Simulator(g)
+        for severity, targets in [("medium", (0.5, 0.3, 0.2)), ("severe", (0.3, 0.3, 0.4))]:
+            got = sim.run(severity, seed=1).label_shares
+            for label, target in zip(("accessible", "hard", "lost"), targets):
+                self.assertAlmostEqual(got[label], target, delta=0.05, msg=f"{severity} {label}")
+
+
+if __name__ == "__main__":
+    unittest.main()
