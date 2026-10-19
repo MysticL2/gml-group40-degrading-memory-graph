@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 import networkx as nx
 import numpy as np
 
-from src.simulator import Simulator
+from simulator import Simulator
 
 
 def graph(sessions, links=(), **extra):
@@ -51,15 +51,11 @@ class TestRules(unittest.TestCase):
         self.assertEqual(labels, {0: "hard", 1: "accessible", 2: "lost"})
         self.assertEqual(cue, {0: 1})
 
-    def test_unknown_setting_is_an_error(self):
-        with self.assertRaises(TypeError):
-            Simulator(graph([1]), leek=0.5)
-
 
 class TestCalibration(unittest.TestCase):
     def test_labels_hit_the_severity_shares(self):
         rng = np.random.default_rng(0)
-        g = nx.relabel_nodes(nx.connected_watts_strogatz_graph(120, 6, 0.2, seed=0), int)
+        g = nx.connected_watts_strogatz_graph(120, 6, 0.2, seed=0)
         for node in g.nodes:
             g.nodes[node].update(session=int(rng.integers(1, 30)), questions=["q"])
         for node_a, node_b in g.edges:

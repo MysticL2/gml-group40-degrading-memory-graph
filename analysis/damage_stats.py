@@ -1,0 +1,90 @@
+import os
+import sys
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+from load_graph import load_graph
+from simulator import SEVERITY, Simulator, add_importance, label_shares
+
+RUNS = 20
+
+
+def describe(g, run):
+    """The numbers of one run, or of the healthy graph. Returns {name: number}."""
+    nodes = list(g.nodes)
+    damage = np.array([run.damage[node] for node in nodes])
+    lost = np.array([run.labels[node] == "lost" for node in nodes])
+    erased = damage >= run.erase_threshold
+    retold = np.array([g.nodes[node]["retold"] for node in nodes])
+
+    # the oldest and the newest third of the memories by session
+    sessions = np.array([g.nodes[node]["session"] for node in nodes])
+    oldest = sessions <= np.quantile(sessions, 1 / 3)
+    newest = sessions > np.quantile(sessions, 2 / 3)
+
+    # memories that have links, but not a single one that still works
+    with_working_link = {node for link in run.strength if link not in run.broken for node in link}
+    cut_off = sum(1 for node in nodes if g.degree(node) > 0 and node not in with_working_link)
+
+    return {
+        **label_shares(run.labels),
+        "damage": damage.mean(),
+        "strength": np.mean(list(run.strength.values())),
+        "broken": len(run.broken) / len(run.strength),
+        "cut off": cut_off,
+        "erased": erased.sum(),
+        "no cue": (lost & ~erased).sum(),
+        "damage oldest": damage[oldest].mean(),
+        "damage newest": damage[newest].mean(),
+        "lost oldest": lost[oldest].mean(),
+        "lost newest": lost[newest].mean(),
+        "damage retold": damage[retold].mean(),
+        "damage other": damage[~retold].mean(),
+    }
+
+
+def column(numbers, cue_threshold):
+    """One column of the table, from the mean numbers of its runs. Returns {row: cell}."""
+    shares = [round(100 * numbers[label]) for label in ("accessible", "hard", "lost")]
+    return {
+        "accessible / hard / lost": " / ".join(map(str, shares)) + "%",
+        "mean damage": f"{numbers['damage']:.2f}",
+        "mean link strength": f"{numbers['strength']:.2f}",
+        f"broken links (strength below {cue_threshold})": f"{numbers['broken']:.0%}",
+        "memories whose links all broke": f"{numbers['cut off']:.1f}",
+        "lost memories that are erased / have no working cue":
+            f"{numbers['erased']:.1f} / {numbers['no cue']:.1f}",
+        "damage in the oldest vs newest third of sessions":
+            f"{numbers['damage oldest']:.2f} / {numbers['damage newest']:.2f}",
+        "lost in the oldest vs newest third of sessions":
+            f"{100 * numbers['lost oldest']:.0f} / {numbers['lost newest']:.0%}",
+        "damage of retold vs other memories":
+            f"{numbers['damage retold']:.2f} / {numbers['damage other']:.2f}",
+    }
+
+
+if __name__ == "__main__":
+    g = add_importance(load_graph())
+    sim = Simulator(g)
+
+    # the healthy graph as a run without damage, where every link works and nothing is erased
+    healthy = SimpleNamespace(
+        labels={node: "accessible" for node in g},
+        damage={node: 0.0 for node in g},
+        strength=sim.weights,
+        broken=set(),
+        erase_threshold=float("inf"),
+    )
+    columns = {"healthy": column(describe(g, healthy), sim.cue_threshold)}
+
+    # the mean of the runs of each severity
+    for severity in SEVERITY:
+        runs = pd.DataFrame([describe(g, sim.run(severity, seed)) for seed in range(RUNS)])
+        columns[severity] = column(runs.mean(), sim.cue_threshold)
+
+    print(f"Calvin, {len(g)} memories, {g.number_of_edges()} links, mean over {RUNS} runs per "
+          "severity\n")
+    print(pd.DataFrame(columns).to_markdown())
