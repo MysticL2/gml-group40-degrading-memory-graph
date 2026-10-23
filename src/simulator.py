@@ -7,8 +7,8 @@ informed by literature.
   first telling, with one damage and one label
 - rule 2: retold and significant memories (and musical or emotional ones, if switched on) are tougher
 - rule 3: damage leaks to linked memories for a few rounds and only ever grows
-- rule 4: recall without any cue first (free recall), then with the strongest working link as a
-cue, which gives each memory its label (accessible, hard or lost)
+- rule 4: recall without any cue first (free recall), then with a cue: a memory is hard to reach
+  when a chain of working links leads to an accessible memory, otherwise lost
 
 You can configure the sim with the settings of the Simulator constructor. The values were picked by
 us, and the constructor's docstring gives a reason where we have one. The target label shares per
@@ -210,14 +210,17 @@ class Simulator:
 
         Returns an object with these attributes:
             labels: label per memory (accessible, hard or lost)
-            cue: for each hard memory, the neighbour whose link is the cue to try
+            cue: for each hard memory, the neighbour whose link is the cue to try, the first step
+                of the shortest chain of working links to an accessible memory
+            hops: for each hard memory, the number of links in that chain
             observed: the memories that got recall tries
             tries: the tries per observed memory, each "free_recall" (came back without a cue),
                 "cued_recall" (came back with the cue) or "no_recall" (did not come back)
             damage: final damage per memory
             toughness: toughness per memory
             strength: strength per link after the damage
-            broken: the links whose strength fell below cue_threshold
+            broken: the links whose strength fell below cue_threshold or that touch an erased
+                memory
             label_shares: share of memories with each label
             severity, level, erase_threshold: how this run was set up
         """
@@ -239,10 +242,10 @@ class Simulator:
             damage = self.rng.permutation(damage)
 
         # rule 4
-        labels, cue, strength, broken = self.cue_test(damage, erase_threshold)
+        labels, cue, chain, strength, broken = self.cue_test(damage, erase_threshold)
 
         # recall tries
-        observed, tries = self.recall_tries(damage, strength, erase_threshold)
+        observed, tries = self.recall_tries(damage, strength, chain, broken, erase_threshold)
 
         return SimpleNamespace(
             severity=severity,
@@ -252,6 +255,7 @@ class Simulator:
             toughness=dict(zip(self.g.nodes, toughness)),
             labels=labels,
             cue=cue,
+            hops={node: len(links) for node, links in chain.items()},
             strength=strength,
             broken=broken,
             observed=observed,
@@ -364,10 +368,10 @@ class Simulator:
             damage = np.clip(self.story_average @ (damage + leaked_in), 0, 1)
         return damage
 
-    def story_link(self, node, strength):
-        """The strongest link from any telling of node's story to a memory outside the story, as
-        (strength, neighbour), so all tellings share one cue. Without shared fate this is just the
-        memory's own strongest link."""
+    def story_link(self, node, strength, broken=()):
+        """The strongest working link from any telling of node's story to a memory outside the
+        story, as (strength, neighbour), or (0.0, None) when there is none. Without shared fate this
+        is just the memory's own strongest working link."""
         members = self.story[node]
         links = []
         for member in members:
@@ -375,52 +379,90 @@ class Simulator:
                 if neighbour in members:
                     continue
                 link = (member, neighbour) if (member, neighbour) in strength else (neighbour, member)
-                links.append((strength[link], neighbour))
+                if link not in broken:
+                    links.append((strength[link], neighbour))
         return max(links, default=(0.0, None))
 
     def cue_test(self, damage, erase_threshold):
-        """Rule 4: labels from free recall first, then the strongest working link as a cue.
+        """Rule 4: labels from free recall first, then a chain of working links as a cue.
 
-        accessible: strength (1 - damage) of at least free_recall_threshold
-        hard: not accessible and not erased, but some link still has a strength of at least
-            cue_threshold
-        lost: erased (damage of at least erase_threshold), or no link works as a cue
+        accessible: not erased, and strength (1 - damage) of at least free_recall_threshold
+        hard: not accessible and not erased, but a chain of working links leads to an accessible
+            memory. A cue only helps when it leads back to something the person can still recall
+        lost: erased (damage of at least erase_threshold), or no chain of working links leads to an
+            accessible memory
 
-        A link's strength is its weight times (1 - damage) at both ends. Below cue_threshold the
-        link is broken. Returns (labels, cue, strength, broken).
+        A link's strength is its weight times (1 - damage) at both ends. Below cue_threshold, or
+        touching an erased memory, the link is broken. The cue of a hard memory is the first step
+        of its shortest chain, picking the strongest link when chains are equally short. With
+        shared fate, the tellings of a story are one memory, so a chain to any telling counts.
+
+        Returns (labels, cue, chain, strength, broken), where chain gives the strengths of the
+        links from each hard memory to the accessible memory, the cue's link first.
         """
-        # compute the link strengths after the damage and find the broken links
+        # compute the link strengths after the damage
         damage_of = dict(zip(self.g.nodes, damage))
+        erased = {node for node in self.g.nodes if damage_of[node] >= erase_threshold}
         strength = {}
         for (node_a, node_b), weight in self.weights.items():
             intact_a = 1 - damage_of[node_a]
             intact_b = 1 - damage_of[node_b]
             strength[node_a, node_b] = weight * intact_a * intact_b
-        broken = {link for link, value in strength.items() if value < self.cue_threshold}
 
-        # label every memory, and remember the cue for the hard ones
-        labels, cue = {}, {}
+        # a link is broken when it is too weak, or when one of its memories is erased
+        broken = {(node_a, node_b) for (node_a, node_b), value in strength.items()
+                  if value < self.cue_threshold or node_a in erased or node_b in erased}
+
+        # the accessible memories come back without a cue
+        labels = {}
         for node in self.g.nodes:
-            best_strength, neighbour = self.story_link(node, strength)
-            if damage_of[node] >= erase_threshold:
+            if node in erased:
                 labels[node] = "lost"
             elif 1 - damage_of[node] >= self.free_recall_threshold:
                 labels[node] = "accessible"
-            elif best_strength >= self.cue_threshold:
-                labels[node] = "hard"
-                cue[node] = neighbour
-            else:
-                labels[node] = "lost"
-        return labels, cue, strength, broken
 
-    def recall_tries(self, damage, strength, erase_threshold):
+        # walk outwards from the accessible memories over working links, one step at a time, so
+        # each memory is reached by its shortest chain. Tellings of a story are reached together
+        cue, chain = {}, {}
+        reached = {node for node in labels if labels[node] == "accessible"}
+        step = set(reached)
+        while step:
+            # every memory one step further, with the best link from this step to it
+            found = {}
+            for node in step:
+                for neighbour in self.g.neighbors(node):
+                    link = (node, neighbour) if (node, neighbour) in strength else (neighbour, node)
+                    if neighbour in reached or link in broken:
+                        continue
+                    if strength[link] > found.get(neighbour, (0.0, None))[0]:
+                        found[neighbour] = (strength[link], node)
+
+            # the reached memories are hard, and so are the other tellings of their story
+            step = set()
+            for node, (value, came_from) in found.items():
+                for member in self.story[node]:
+                    if member in reached or member in erased:
+                        continue
+                    labels[member] = "hard"
+                    cue[member] = came_from
+                    chain[member] = [value] + chain.get(came_from, [])
+                    reached.add(member)
+                    step.add(member)
+
+        # memories that no chain reaches are lost
+        for node in self.g.nodes:
+            labels.setdefault(node, "lost")
+        return labels, cue, chain, strength, broken
+
+    def recall_tries(self, damage, strength, chain, broken, erase_threshold):
         """This is what the model gets to see: recall tries for a share of the memories that have a
         question.
 
         Each try is "free_recall" when the memory comes back without a cue, "cued_recall" when it
-        only comes back with the neighbour on its strongest link as a cue, and "no_recall" when it
-        does not come back. The tries use the same strengths as the labels, plus noise. Returns
-        (observed, tries).
+        only comes back with a cue, and "no_recall" when it does not come back. The tries use the
+        same strengths as the labels, plus noise. A hard memory's cue works when every link of its
+        chain works. An accessible memory can still be cued by its strongest working link. A memory
+        that no chain reaches cannot be cued. Returns (observed, tries).
         """
         # pick the observed memories among those with a question
         asked = [node for node in self.g.nodes if self.g.nodes[node].get("questions")]
@@ -440,10 +482,20 @@ class Simulator:
                 tries[node] = ["no_recall"] * self.tries
                 continue
 
-            # every try goes for free recall first, then for recall with the cue
-            best_strength, _ = self.story_link(node, strength)
+            # the chance of free recall, and of recall with a cue
             p_free = sigmoid(1 - damage_of[node] - self.free_recall_threshold)
-            p_cue = sigmoid(best_strength - self.cue_threshold)
+            if node in chain:
+                # every link of the chain has to work
+                p_cue = math.prod(sigmoid(value - self.cue_threshold) for value in chain[node])
+            elif 1 - damage_of[node] >= self.free_recall_threshold:
+                # an accessible memory, cued by its strongest working link
+                best_strength, _ = self.story_link(node, strength, broken)
+                p_cue = sigmoid(best_strength - self.cue_threshold)
+            else:
+                # no chain reaches this memory, so there is no cue
+                p_cue = 0.0
+
+            # every try goes for free recall first, then for recall with the cue
             tries[node] = []
             for _ in range(self.tries):
                 if self.rng.random() < p_free:

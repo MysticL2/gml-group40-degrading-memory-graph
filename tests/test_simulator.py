@@ -47,9 +47,24 @@ class TestRules(unittest.TestCase):
     def test_hard_to_reach_needs_a_working_cue(self):
         # 0 and 2 are equally damaged, but only 0 has a healthy neighbour to act as a cue
         sim = Simulator(graph([1, 1, 1], links=[(0, 1)]))
-        labels, cue, _, _ = sim.cue_test(np.array([0.5, 0.0, 0.5]), 0.9)
+        labels, cue, _, _, _ = sim.cue_test(np.array([0.5, 0.0, 0.5]), 0.9)
         self.assertEqual(labels, {0: "hard", 1: "accessible", 2: "lost"})
         self.assertEqual(cue, {0: 1})
+
+    def test_a_cue_must_lead_to_an_accessible_memory(self):
+        # 0 - 1 - 2 in a line, and 3 - 4 on their own. 0 is accessible, so 1 and 2 are reached by
+        # a chain, while 3 and 4 only have each other and nothing they can recall
+        sim = Simulator(graph([1] * 5, links=[(0, 1), (1, 2), (3, 4)]), cue_threshold=0.1)
+        labels, cue, chain, _, _ = sim.cue_test(np.array([0.0, 0.5, 0.5, 0.5, 0.5]), 0.9)
+        self.assertEqual(labels, {0: "accessible", 1: "hard", 2: "hard", 3: "lost", 4: "lost"})
+        self.assertEqual(cue, {1: 0, 2: 1})
+        self.assertEqual(len(chain[2]), 2)
+
+    def test_an_erased_memory_breaks_the_chain(self):
+        # 0 - 1 - 2 in a line, with 1 erased, so 2 cannot be reached from 0
+        sim = Simulator(graph([1] * 3, links=[(0, 1), (1, 2)]), cue_threshold=0.1)
+        labels = sim.cue_test(np.array([0.0, 0.95, 0.5]), 0.9)[0]
+        self.assertEqual(labels, {0: "accessible", 1: "lost", 2: "lost"})
 
     def test_tellings_of_a_story_share_age_damage_and_label(self):
         # 0 and 2 tell one story (first told in session 1), 1 is a normal memory from session 10

@@ -52,6 +52,8 @@ def describe(g, run):
         "damage retold": damage[retold].mean(),
         "damage other": damage[~retold].mean(),
         "mixed stories": mixed,
+        "hops": np.mean(list(run.hops.values())) if run.hops else 0.0,
+        "far": sum(1 for hops in run.hops.values() if hops > 1),
         "stories": len(told_often),
     }
 
@@ -73,6 +75,8 @@ def column(numbers, cue_threshold):
             f"{100 * numbers['lost oldest']:.0f} / {numbers['lost newest']:.0%}",
         "damage of retold vs other memories":
             f"{numbers['damage retold']:.2f} / {numbers['damage other']:.2f}",
+        "hard memories: mean chain length / chains longer than 1 link":
+            f"{numbers['hops']:.2f} / {numbers['far']:.1f}",
         "stories told more than once with mixed labels":
             f"{numbers['mixed stories']:.1f} of {numbers['stories']:.0f}",
     }
@@ -88,6 +92,7 @@ if __name__ == "__main__":
         damage={node: 0.0 for node in g},
         strength=sim.weights,
         broken=set(),
+        hops={},
         erase_threshold=float("inf"),
     )
     columns = {"healthy": column(describe(g, healthy), sim.cue_threshold)}
