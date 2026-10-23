@@ -38,3 +38,21 @@ CALENDAR_WORDS = {
     "january", "february", "march", "april", "may", "june", "july", "august", "september",
     "october", "november", "december",
 }
+
+# graph transformer (GraphGPS): see GRAPH_TRANSFORMER.md
+GT_PATIENTS = 500  # simulated patients, split 60/20/20 by split_seeds
+GT_PCA_DIM = 32  # text embedding reduced to this many numbers
+GT_RWSE_STEPS = 16  # random-walk return probabilities for 1..16 steps
+GT_HIDDEN = 64
+GT_LAYERS = 4
+GT_HEADS = 4
+GT_DROPOUT = 0.2
+GT_ATTN_DROPOUT = 0.3
+GT_LR = 1e-3
+GT_WEIGHT_DECAY = 1e-5
+GT_EPOCHS = 60  # long enough for the cosine schedule to finish (round-1 review: val F1 plateaus by epoch ~40)
+GT_WARMUP = 5  # epochs of linear warm-up before the cosine schedule
+GT_PATIENCE = 60  # = GT_EPOCHS: always finish the schedule, keep the best val epoch
+GT_BATCH = 16  # patients per batch
+GT_EDGE_LOSS_WEIGHT = 1.0  # lambda in loss = node loss + lambda * edge loss
+GT_CLIP = 1.0

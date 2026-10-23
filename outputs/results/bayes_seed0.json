@@ -1,0 +1,173 @@
+{
+ "model": "bayes",
+ "seed": 0,
+ "tag": null,
+ "settings": {
+  "gt": {
+   "attn_dropout": 0.3,
+   "batch": 16,
+   "clip": 1.0,
+   "dropout": 0.2,
+   "edge_loss_weight": 1.0,
+   "epochs": 60,
+   "heads": 4,
+   "hidden": 64,
+   "layers": 4,
+   "lr": 0.001,
+   "patience": 60,
+   "patients": 500,
+   "pca_dim": 32,
+   "rwse_steps": 16,
+   "warmup": 5,
+   "weight_decay": 1e-05
+  },
+  "overrides": {},
+  "simulator": {
+   "seeds_by": "age",
+   "seed_frac": 0.3333333333333333,
+   "p_erase": 0.7,
+   "p_spread": 0.5,
+   "p_break": 0.7,
+   "tries": 5,
+   "p_answer": {
+    "accessible": 0.9,
+    "hard": 0.4,
+    "lost": 0.05
+   },
+   "reveal_frac": 0.2
+  }
+ },
+ "simulator_commit": "",
+ "simulator_sha256": "5d06ba6e3c80",
+ "split": {
+  "train": 300,
+  "val": 100,
+  "test": 100
+ },
+ "train_seconds": 0.027085065841674805,
+ "test": {
+  "n_patients": 100,
+  "n_memories": 13600,
+  "macro_f1_unrevealed": 0.5433017638892134,
+  "macro_f1_revealed": 0.8886655968483052,
+  "macro_f1_all": 0.6405757849314787,
+  "macro_f1_unrevealed_patient_mean": 0.5419498028513835,
+  "macro_f1_unrevealed_patient_std": 0.023864687314696965,
+  "per_class_f1_unrevealed": {
+   "accessible": 0.7792077553067023,
+   "hard": 0.0,
+   "lost": 0.8506975363609379
+  },
+  "per_class_f1_all": {
+   "accessible": 0.8042276195142437,
+   "hard": 0.25138796357983567,
+   "lost": 0.8661117717003567
+  },
+  "confusion_unrevealed": [
+   [
+    4662,
+    0,
+    0
+   ],
+   [
+    2366,
+    0,
+    730
+   ],
+   [
+    276,
+    0,
+    2866
+   ]
+  ],
+  "hard_recall_by_hops_unrevealed": {
+   "1": {
+    "recall": 0.0,
+    "n": 2496
+   },
+   "2": {
+    "recall": 0.0,
+    "n": 512
+   },
+   "3+": {
+    "recall": 0.0,
+    "n": 88
+   }
+  },
+  "cut_off_lost_recall": {
+   "all": {
+    "recall": 0.6497641509433962,
+    "n": 848
+   },
+   "unrevealed": {
+    "recall": 0.5868263473053892,
+    "n": 668
+   }
+  },
+  "edge_auroc_broken": 0.804798047662421,
+  "edge_ap_broken": 0.8520187604529025
+ },
+ "val": {
+  "n_patients": 100,
+  "n_memories": 13600,
+  "macro_f1_unrevealed": 0.5411812438917001,
+  "macro_f1_revealed": 0.8907078143903533,
+  "macro_f1_all": 0.6416184973626861,
+  "macro_f1_unrevealed_patient_mean": 0.5400085065702492,
+  "macro_f1_unrevealed_patient_std": 0.02286428370598134,
+  "per_class_f1_unrevealed": {
+   "accessible": 0.7807245043085418,
+   "hard": 0.0,
+   "lost": 0.8428192273665586
+  },
+  "per_class_f1_all": {
+   "accessible": 0.8065081702784207,
+   "hard": 0.2606960762580359,
+   "lost": 0.8576512455516014
+  },
+  "confusion_unrevealed": [
+   [
+    4666,
+    0,
+    0
+   ],
+   [
+    2310,
+    0,
+    755
+   ],
+   [
+    311,
+    0,
+    2858
+   ]
+  ],
+  "hard_recall_by_hops_unrevealed": {
+   "1": {
+    "recall": 0.0,
+    "n": 2409
+   },
+   "2": {
+    "recall": 0.0,
+    "n": 568
+   },
+   "3+": {
+    "recall": 0.0,
+    "n": 88
+   }
+  },
+  "cut_off_lost_recall": {
+   "all": {
+    "recall": 0.6161026837806302,
+    "n": 857
+   },
+   "unrevealed": {
+    "recall": 0.5446559297218155,
+    "n": 683
+   }
+  },
+  "edge_auroc_broken": 0.80667595705174,
+  "edge_ap_broken": 0.8544011641244801
+ },
+ "parameters": 0
+}

@@ -231,3 +231,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Cached healthy graphs for the graph transformer: rebuilt by src/features.py
+outputs/graphs/

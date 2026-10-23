@@ -1,0 +1,173 @@
+{
+ "model": "common",
+ "seed": 0,
+ "tag": null,
+ "settings": {
+  "gt": {
+   "attn_dropout": 0.3,
+   "batch": 16,
+   "clip": 1.0,
+   "dropout": 0.2,
+   "edge_loss_weight": 1.0,
+   "epochs": 60,
+   "heads": 4,
+   "hidden": 64,
+   "layers": 4,
+   "lr": 0.001,
+   "patience": 60,
+   "patients": 500,
+   "pca_dim": 32,
+   "rwse_steps": 16,
+   "warmup": 5,
+   "weight_decay": 1e-05
+  },
+  "overrides": {},
+  "simulator": {
+   "seeds_by": "age",
+   "seed_frac": 0.3333333333333333,
+   "p_erase": 0.7,
+   "p_spread": 0.5,
+   "p_break": 0.7,
+   "tries": 5,
+   "p_answer": {
+    "accessible": 0.9,
+    "hard": 0.4,
+    "lost": 0.05
+   },
+   "reveal_frac": 0.2
+  }
+ },
+ "simulator_commit": "",
+ "simulator_sha256": "5d06ba6e3c80",
+ "split": {
+  "train": 300,
+  "val": 100,
+  "test": 100
+ },
+ "train_seconds": 0.0024080276489257812,
+ "test": {
+  "n_patients": 100,
+  "n_memories": 13600,
+  "macro_f1_unrevealed": 0.19971725999228893,
+  "macro_f1_revealed": 0.20477290223248654,
+  "macro_f1_all": 0.2007297394521815,
+  "macro_f1_unrevealed_patient_mean": 0.19913002514520206,
+  "macro_f1_unrevealed_patient_std": 0.016499208154979336,
+  "per_class_f1_unrevealed": {
+   "accessible": 0.5991517799768667,
+   "hard": 0.0,
+   "lost": 0.0
+  },
+  "per_class_f1_all": {
+   "accessible": 0.6021892183565445,
+   "hard": 0.0,
+   "lost": 0.0
+  },
+  "confusion_unrevealed": [
+   [
+    4662,
+    0,
+    0
+   ],
+   [
+    3096,
+    0,
+    0
+   ],
+   [
+    3142,
+    0,
+    0
+   ]
+  ],
+  "hard_recall_by_hops_unrevealed": {
+   "1": {
+    "recall": 0.0,
+    "n": 2496
+   },
+   "2": {
+    "recall": 0.0,
+    "n": 512
+   },
+   "3+": {
+    "recall": 0.0,
+    "n": 88
+   }
+  },
+  "cut_off_lost_recall": {
+   "all": {
+    "recall": 0.0,
+    "n": 848
+   },
+   "unrevealed": {
+    "recall": 0.0,
+    "n": 668
+   }
+  },
+  "edge_auroc_broken": 0.5,
+  "edge_ap_broken": 0.6425925925925926
+ },
+ "val": {
+  "n_patients": 100,
+  "n_memories": 13600,
+  "macro_f1_unrevealed": 0.19983725213071224,
+  "macro_f1_revealed": 0.20179063360881544,
+  "macro_f1_all": 0.2002263607367013,
+  "macro_f1_unrevealed_patient_mean": 0.19926425273471307,
+  "macro_f1_unrevealed_patient_std": 0.016399837138317035,
+  "per_class_f1_unrevealed": {
+   "accessible": 0.5995117563921367,
+   "hard": 0.0,
+   "lost": 0.0
+  },
+  "per_class_f1_all": {
+   "accessible": 0.6006790822101039,
+   "hard": 0.0,
+   "lost": 0.0
+  },
+  "confusion_unrevealed": [
+   [
+    4666,
+    0,
+    0
+   ],
+   [
+    3065,
+    0,
+    0
+   ],
+   [
+    3169,
+    0,
+    0
+   ]
+  ],
+  "hard_recall_by_hops_unrevealed": {
+   "1": {
+    "recall": 0.0,
+    "n": 2409
+   },
+   "2": {
+    "recall": 0.0,
+    "n": 568
+   },
+   "3+": {
+    "recall": 0.0,
+    "n": 88
+   }
+  },
+  "cut_off_lost_recall": {
+   "all": {
+    "recall": 0.0,
+    "n": 857
+   },
+   "unrevealed": {
+    "recall": 0.0,
+    "n": 683
+   }
+  },
+  "edge_auroc_broken": 0.5,
+  "edge_ap_broken": 0.6447962962962963
+ },
+ "parameters": 0
+}
