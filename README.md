@@ -139,13 +139,19 @@ The first run of `important_episodes.py` makes `outputs/important_memories/<conv
 | `src/terms.py` | Finds the entities and concepts of each memory and the term links |
 | `src/label_types.py` | Labels memories with `qwen3:8b` (already done for all 20) |
 | `src/one_person.py` | Runs everything for one person, saves the graph and two pictures |
+| `src/simulator.py` | Damages a person's graph with four rules, gives each memory and link its label, makes the recall tries the model sees, and splits patients into train / val / test. How it works: [IMPLEMENTATION.md](IMPLEMENTATION.md) |
+| `src/explore.py` | A web page to look at the graph and the simulator (zoom, click, change patient and severity) |
 | `tests/test_terms.py` | Tests for the term links |
+| `tests/test_simulator.py` | Tests for the simulator |
 | `analysis/term_report.py` | Numbers about the term links for all 20 people. Changes nothing in the graph |
 | `analysis/term_options.py` | Compares the link rules we tried, for one person. Changes nothing in the graph |
 | `analysis/label_spread.py` | How evenly each person's memories are spread over the 4 route labels |
 | `analysis/repeated_memories.py` | Finds the memories a person retells across sessions. Changes nothing in the graph |
 | `analysis/significance_qwen.py` | Scores how significant each memory is with `qwen3:8b`. Changes nothing in the graph |
 | `analysis/important_episodes.py` | Groups the hand-checked important memories into episodes. Changes nothing in the graph |
+| `analysis/damage_pictures.py` | Pictures of Calvin's graph when healthy and after each severity of damage. Changes nothing in the graph |
+| `analysis/damage_stats.py` | Prints what the simulator does to Calvin's graph as a table. Changes nothing in the graph |
+| `analysis/compare_settings.py` | Checks that simulator settings keep the order from the literature (old important < old normal < newer important < newer normal memories lost) |
 | `DECISIONS.md` | What we decided and what is still open |
 
 ## Troubleshooting
