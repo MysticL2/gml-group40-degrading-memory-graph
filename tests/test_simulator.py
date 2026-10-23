@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 import networkx as nx
 import numpy as np
 
-from simulator import Simulator
+from simulator import CALIBRATION_SEED, Simulator, split_seeds
 
 
 def graph(sessions, links=(), **extra):
@@ -153,6 +153,18 @@ class TestCalibration(unittest.TestCase):
         self.assertEqual(first.labels, sim.run("mild", seed=3).labels)
         self.assertEqual(first.labels, Simulator(self.g).run("mild", seed=3).labels)
         self.assertEqual(first.link_labels, sim.run("mild", seed=3).link_labels)
+
+
+class TestSplit(unittest.TestCase):
+    def test_patients_are_split_without_overlap(self):
+        split = split_seeds(50)
+        self.assertEqual(split["train"], list(range(0, 30)))
+        self.assertEqual(split["val"], list(range(30, 40)))
+        self.assertEqual(split["test"], list(range(40, 50)))
+
+    def test_calibration_seeds_are_never_used_for_patients(self):
+        with self.assertRaises(ValueError):
+            split_seeds(10, first=CALIBRATION_SEED - 5)
 
 
 if __name__ == "__main__":

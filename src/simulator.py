@@ -21,6 +21,7 @@ then varies around the targets, as real patients with the same severity differ.
 Usage example:
     sim = Simulator(add_importance(load_graph()), leak=0.6)
     run = sim.run("medium", seed=0)
+    train_runs = [sim.run(severity, seed) for seed in split_seeds(50)["train"] for severity in SEVERITY]
 For more examples, look at tests/test_simulator.py.
 """
 import json
@@ -82,6 +83,25 @@ def add_importance(g):
             g.nodes[memory["id"]].update(episode=episode["episode"], role=memory["role"], retold=retold,
                                          significance=significance)
     return g
+
+
+def split_seeds(n_runs, fractions=(0.6, 0.2, 0.2), first=0):
+    """Splits the seeds into train, val and test patients, as {"train": [...], "val": [...],
+    "test": [...]}. One seed is one simulated patient, so the model is tested on patients it never
+    saw in training.
+
+    Run every seed at every severity: the same seed at mild, medium and severe is the same patient
+    at a later stage (the same starting damage, scaled up), so all of a patient's runs stay in one
+    split. Example: split_seeds(50) gives patients 0-29 to train, 30-39 to check during training
+    (val) and 40-49 to test.
+    """
+    if first + n_runs > CALIBRATION_SEED:
+        raise ValueError(f"seeds from {CALIBRATION_SEED} on are kept for calibration")
+    seeds = list(range(first, first + n_runs))
+    n_train = round(fractions[0] * n_runs)
+    n_val = round(fractions[1] * n_runs)
+    return {"train": seeds[:n_train], "val": seeds[n_train:n_train + n_val],
+            "test": seeds[n_train + n_val:]}
 
 
 def label_shares(labels):
