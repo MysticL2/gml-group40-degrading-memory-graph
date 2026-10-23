@@ -287,16 +287,24 @@ class Simulator:
 
         Each type's value is the chance that one memory brings up the other through that type,
         capped at max_cue so no single type is certain. The weight is the chance that at least one
-        type does, taking the types as independent. Term weights are scaled to 0.5 to max_cue
-        first, so each healthy link is a cue.
+        type does, taking the types as independent.
+
+        Term weights are turned into a chance by their rank, from 0.5 for the lowest to max_cue for
+        the highest, evenly spread, so each healthy link is a cue. By rank and not by size, since a
+        few very high term weights would otherwise push all the others down to about 0.5. Equal
+        term weights get the same chance.
         """
         # every link as (node_a, node_b, types), with types like {"topic": 0.63, "term": 3.5}
         edges = self.g.edges(data="types")
 
-        # scale the term weights to 0.5 to max_cue, like topic similarity
-        terms = [types["term"] for _, _, types in edges if "term" in types]
-        low, high = min(terms, default=0.0), max(terms, default=1.0)
-        scale_term = lambda value: 0.5 + (self.max_cue - 0.5) * (value - low) / max(high - low, 1e-9)
+        # turn the term weights into 0.5 to max_cue by rank, the middle rank when weights are equal
+        terms = np.sort([types["term"] for _, _, types in edges if "term" in types])
+
+        def scale_term(value):
+            below = np.searchsorted(terms, value, side="left")
+            equal = np.searchsorted(terms, value, side="right") - below
+            rank = (below + (equal - 1) / 2) / max(len(terms) - 1, 1)
+            return 0.5 + (self.max_cue - 0.5) * rank
 
         # combine the types into the chance that at least one brings up the other memory
         weights = {}

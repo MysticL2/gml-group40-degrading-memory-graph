@@ -2,6 +2,7 @@
 import os
 import sys
 import unittest
+from types import SimpleNamespace
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 import networkx as nx
@@ -84,6 +85,28 @@ class TestRules(unittest.TestCase):
         sim = Simulator(g, seed_noise=0, shared_fate=False)
         seed = sim.newest_first()
         self.assertLess(seed[0], seed[2])
+
+
+class TestLinkWeights(unittest.TestCase):
+    def test_term_weights_are_spread_by_rank(self):
+        # four term links, one far higher than the rest: by rank they are still spread evenly
+        g = nx.Graph(conv="test", speaker="Test")
+        for node_a, node_b, value in [(0, 1, 2.0), (1, 2, 3.0), (2, 3, 4.0), (3, 4, 100.0)]:
+            g.add_edge(node_a, node_b, types={"term": value})
+        weights = Simulator.combine_link_types(SimpleNamespace(g=g, max_cue=0.9))
+        self.assertAlmostEqual(weights[0, 1], 0.5)
+        self.assertAlmostEqual(weights[1, 2], 0.5 + 0.4 / 3)
+        self.assertAlmostEqual(weights[2, 3], 0.5 + 0.8 / 3)
+        self.assertAlmostEqual(weights[3, 4], 0.9)
+
+    def test_no_link_type_is_certain(self):
+        # a conversation link alone is capped at max_cue, two types together come closer to 1
+        g = nx.Graph(conv="test", speaker="Test")
+        g.add_edge(0, 1, types={"conversation": 1.0})
+        g.add_edge(1, 2, types={"conversation": 1.0, "topic": 0.6})
+        weights = Simulator.combine_link_types(SimpleNamespace(g=g, max_cue=0.9))
+        self.assertAlmostEqual(weights[0, 1], 0.9)
+        self.assertAlmostEqual(weights[1, 2], 1 - 0.1 * 0.4)
 
 
 class TestCalibration(unittest.TestCase):
