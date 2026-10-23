@@ -19,8 +19,8 @@ from run_gcn import (
 )
 
 
-def make_test_graph(seed):
-    return Data(
+def make_test_graph(seed, severity="medium"):
+    data = Data(
         x=torch.tensor(
             [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]], dtype=torch.float32
         ),
@@ -31,6 +31,8 @@ def make_test_graph(seed):
         revealed=torch.tensor([True, False, False]),
         seed=torch.tensor([seed]),
     )
+    data.severity = severity
+    return data
 
 
 class RunGCNTests(unittest.TestCase):
@@ -70,6 +72,10 @@ class RunGCNTests(unittest.TestCase):
 
         self.assertEqual(result["pooled"]["metrics"]["all"]["n"], 6)
         self.assertEqual([entry["seed"] for entry in result["per_run"]], [40, 41])
+        self.assertEqual(
+            [entry["severity"] for entry in result["per_run"]],
+            ["medium", "medium"],
+        )
         self.assertEqual(
             len(result["unrevealed_macro_f1_across_runs"]["values"]), 2
         )

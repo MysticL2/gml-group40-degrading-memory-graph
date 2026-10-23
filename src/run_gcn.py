@@ -1,9 +1,5 @@
 """Train and evaluate the GCN on simulated damage to Calvin's memory graph.
 
-This command targets the interface of ``simulate.py`` and ``retold.py`` from
-the simulator branch. Until those files are merged, the module's helper
-functions and ``--help`` remain usable, but a full experiment cannot run.
-
 Example:
     python src/run_gcn.py
     python src/run_gcn.py --random-damage --output-dir outputs/gcn/random
@@ -51,7 +47,7 @@ def parse_args(args=None):
     parser.add_argument(
         "--random-damage",
         action="store_true",
-        help="use random instead of newest-first damage seeds",
+        help="shuffle final damage across memories for the random control",
     )
     parser.add_argument("--output-dir", default="outputs/gcn/default")
     return parser.parse_args(args)
@@ -97,6 +93,7 @@ def evaluate_test_graphs(model, graphs, criterion, batch_size, device):
         per_run.append(
             {
                 "seed": graph_seeds([graph])[0],
+                "severity": getattr(graph, "severity", None),
                 "loss": result["loss"],
                 "unrevealed_macro_f1": primary_score(result["metrics"]),
             }
@@ -116,10 +113,8 @@ def main(cli_args=None):
     if args.runs < 5:
         raise ValueError("--runs must be at least 5 for a useful 60/20/20 split")
 
-    # These imports are local so development and unit tests do not depend on
-    # the simulator branch before it is merged.
     from load_graph import load_graph
-    from retold import add_retold
+    from simulator import add_importance
 
     device = resolve_device(args.device)
     output_dir = Path(args.output_dir)
@@ -128,10 +123,10 @@ def main(cli_args=None):
     metrics_path = output_dir / "metrics.json"
 
     print("Loading Calvin's healthy graph ...")
-    graph = add_retold(load_graph("Calvin", "conv-50"))
-    simulation_settings = {"seeds_by": "random"} if args.random_damage else {}
+    graph = add_importance(load_graph("Calvin", "conv-50"))
+    simulation_settings = {"shuffle_damage": args.random_damage}
 
-    print(f"Generating {args.runs} simulated patients ...")
+    print(f"Generating {args.runs} simulated patients at all three severities ...")
     datasets = make_splits(
         graph,
         n_runs=args.runs,
@@ -188,7 +183,13 @@ def main(cli_args=None):
             "hidden_dim": args.hidden_dim,
             "dropout": args.dropout,
         },
-        "split": {name: graph_seeds(items) for name, items in datasets.items()},
+        "split": {
+            name: {
+                "patient_seeds": sorted(set(graph_seeds(items))),
+                "num_graphs": len(items),
+            }
+            for name, items in datasets.items()
+        },
         "training": training,
         "test": testing,
     }

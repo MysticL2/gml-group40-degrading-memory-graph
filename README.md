@@ -129,6 +129,23 @@ The first run of `important_episodes.py` makes `outputs/important_memories/<conv
 - `important_memories/<conv>_<person>_episodes.json`: the episodes, their memories and why each is important
 - `figures/<conv>_<person>_episodes.png`: one colour per episode, its central memory large and numbered
 
+**8. Train and evaluate the GCN**
+
+The command creates 50 simulated patients, runs each at mild, medium and severe damage, and keeps
+all three versions of a patient in the same train/validation/test split. It trains with weighted
+cross-entropy, selects the checkpoint by validation macro-F1 on unobserved memories, and evaluates
+the selected model once on the held-out test patients.
+
+```bash
+python src/run_gcn.py
+```
+
+Results are written to `outputs/gcn/default/`. Run the shuffled-damage control separately:
+
+```bash
+python src/run_gcn.py --random-damage --output-dir outputs/gcn/random
+```
+
 ## Code overview
 | File | What it does |
 |---|---|
@@ -141,6 +158,11 @@ The first run of `important_episodes.py` makes `outputs/important_memories/<conv
 | `src/one_person.py` | Runs everything for one person, saves the graph and two pictures |
 | `src/simulator.py` | Damages a person's graph with four rules, gives each memory and link its label, makes the recall tries the model sees, and splits patients into train / val / test. How it works: [IMPLEMENTATION.md](IMPLEMENTATION.md) |
 | `src/explore.py` | A web page to look at the graph and the simulator (zoom, click, change patient and severity) |
+| `src/gcn_data.py` | Converts simulator runs into PyTorch Geometric graphs and creates patient-level splits |
+| `src/gcn_model.py` | Two-layer GCN that predicts accessible, hard-to-reach or lost for each memory |
+| `src/gcn_train.py` | Weighted training, validation, early stopping and checkpointing |
+| `src/gcn_metrics.py` | Classification metrics for all, observed and unobserved memories |
+| `src/run_gcn.py` | Runs the complete GCN training and held-out evaluation pipeline |
 | `tests/test_terms.py` | Tests for the term links |
 | `tests/test_simulator.py` | Tests for the simulator |
 | `analysis/term_report.py` | Numbers about the term links for all 20 people. Changes nothing in the graph |

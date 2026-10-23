@@ -3,16 +3,20 @@
 import os
 import sys
 import unittest
+from types import SimpleNamespace
 
 import networkx as nx
 import torch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from gcn_data import (
-    ANSWER_FRACTION_COLUMN,
+    CUED_RECALL_COLUMN,
+    FREE_RECALL_COLUMN,
+    NO_RECALL_COLUMN,
     NUM_NODE_FEATURES,
     REVEALED_COLUMN,
     make_edge_index,
+    make_splits,
     run_to_data,
 )
 
@@ -25,48 +29,53 @@ def fake_graph():
         embedding=torch.zeros(384),
         label="verbal",
         session=1,
-        group=None,
+        retold=False,
         mentions=1,
+        questions=["q"],
     )
     graph.add_node(
         20,
         embedding=torch.ones(384),
         label="musical",
         session=2,
-        group=3,
+        retold=True,
         mentions=2,
+        questions=["q"],
     )
     graph.add_node(
         30,
         embedding=torch.full((384,), 2.0),
         label="emotional",
         session=4,
-        group=3,
+        retold=True,
         mentions=2,
+        questions=["q"],
     )
-    graph.add_edges_from(((10, 20), (20, 30)))
+    graph.add_edge(10, 20, types={"conversation": 1.0})
+    graph.add_edge(20, 30, types={"topic": 0.7})
     return graph
 
 
 def fake_run():
-    return {
-        "seed": 7,
-        "settings": {"tries": 5},
-        "y": {10: 0, 20: 1, 30: 2},
-        # Node 20's perfect but hidden result must not enter its features.
-        "answers": {10: 4, 20: 5, 30: 0},
-        "revealed": {10: True, 20: False, 30: True},
+    return SimpleNamespace(
+        severity="medium",
+        labels={10: "accessible", 20: "hard", 30: "lost"},
+        observed=[10, 30],
+        tries={
+            10: ["free_recall"] * 4 + ["no_recall"],
+            30: ["no_recall"] * 5,
+        },
         # These hidden fields deliberately contain tempting information.
-        "state": {10: "strong", 20: "weak", 30: "erased"},
-        "edge_y": {(10, 20): 1, (20, 30): 0},
-    }
+        damage={10: 0.1, 20: 0.5, 30: 1.0},
+        link_labels={(10, 20): "working", (20, 30): "broken"},
+    )
 
 
 class GCNDataTests(unittest.TestCase):
     def setUp(self):
         self.graph = fake_graph()
         self.run = fake_run()
-        self.data = run_to_data(self.graph, self.run)
+        self.data = run_to_data(self.graph, self.run, seed=7)
 
     def test_shapes(self):
         self.assertEqual(tuple(self.data.x.shape), (3, NUM_NODE_FEATURES))
@@ -78,35 +87,60 @@ class GCNDataTests(unittest.TestCase):
         self.assertEqual(self.data.node_id.tolist(), [10, 20, 30])
         self.assertEqual(self.data.y.tolist(), [0, 1, 2])
         self.assertEqual(self.data.seed.tolist(), [7])
+        self.assertEqual(self.data.severity, "medium")
 
     def test_edges_are_mapped_to_rows_and_made_undirected(self):
         pairs = set(map(tuple, self.data.edge_index.t().tolist()))
         self.assertEqual(pairs, {(0, 1), (1, 0), (1, 2), (2, 1)})
 
-    def test_only_revealed_answers_enter_features(self):
-        answer_fraction = self.data.x[:, ANSWER_FRACTION_COLUMN]
+    def test_only_observed_recall_tries_enter_features(self):
+        free = self.data.x[:, FREE_RECALL_COLUMN]
+        cued = self.data.x[:, CUED_RECALL_COLUMN]
+        failed = self.data.x[:, NO_RECALL_COLUMN]
         revealed_feature = self.data.x[:, REVEALED_COLUMN]
 
-        self.assertTrue(torch.allclose(answer_fraction, torch.tensor([0.8, 0.0, 0.0])))
+        self.assertTrue(torch.allclose(free, torch.tensor([0.8, 0.0, 0.0])))
+        self.assertTrue(torch.equal(cued, torch.tensor([0.0, 0.0, 0.0])))
+        self.assertTrue(torch.allclose(failed, torch.tensor([0.2, 0.0, 1.0])))
         self.assertTrue(torch.equal(revealed_feature, torch.tensor([1.0, 0.0, 1.0])))
         self.assertTrue(torch.equal(self.data.revealed, torch.tensor([True, False, True])))
 
     def test_hidden_simulator_fields_are_not_stored(self):
-        self.assertFalse(hasattr(self.data, "state"))
-        self.assertFalse(hasattr(self.data, "edge_y"))
+        self.assertFalse(hasattr(self.data, "damage"))
+        self.assertFalse(hasattr(self.data, "link_labels"))
 
     def test_features_are_finite(self):
         self.assertTrue(torch.isfinite(self.data.x).all())
 
     def test_missing_node_result_is_rejected(self):
-        del self.run["y"][30]
+        del self.run.labels[30]
         with self.assertRaisesRegex(ValueError, "missing nodes"):
-            run_to_data(self.graph, self.run)
+            run_to_data(self.graph, self.run, seed=7)
 
     def test_invalid_target_is_rejected(self):
-        self.run["y"][30] = 3
-        with self.assertRaisesRegex(ValueError, "target labels"):
-            run_to_data(self.graph, self.run)
+        self.run.labels[30] = "unknown"
+        with self.assertRaisesRegex(ValueError, "invalid target labels"):
+            run_to_data(self.graph, self.run, seed=7)
+
+    def test_every_severity_for_a_patient_stays_in_the_same_split(self):
+        splits = make_splits(
+            self.graph,
+            n_runs=5,
+            severities=("mild", "severe"),
+            calibration_runs=1,
+        )
+        self.assertEqual({name: len(graphs) for name, graphs in splits.items()}, {
+            "train": 6,
+            "val": 2,
+            "test": 2,
+        })
+        seeds = {
+            name: {int(data.seed.item()) for data in graphs}
+            for name, graphs in splits.items()
+        }
+        self.assertTrue(seeds["train"].isdisjoint(seeds["val"]))
+        self.assertTrue(seeds["train"].isdisjoint(seeds["test"]))
+        self.assertTrue(seeds["val"].isdisjoint(seeds["test"]))
 
     def test_edge_index_for_graph_without_edges(self):
         graph = nx.Graph()
