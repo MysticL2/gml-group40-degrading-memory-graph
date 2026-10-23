@@ -29,6 +29,14 @@ def describe(g, run):
     with_working_link = {node for link in run.strength if link not in run.broken for node in link}
     cut_off = sum(1 for node in nodes if g.degree(node) > 0 and node not in with_working_link)
 
+    # stories told more than once whose tellings got different labels (shared fate should give 0)
+    stories = {}
+    for node in nodes:
+        if g.nodes[node]["episode"] is not None:
+            stories.setdefault(g.nodes[node]["episode"], []).append(run.labels[node])
+    told_often = [labels for labels in stories.values() if len(labels) > 1]
+    mixed = sum(1 for labels in told_often if len(set(labels)) > 1)
+
     return {
         **label_shares(run.labels),
         "damage": damage.mean(),
@@ -43,6 +51,8 @@ def describe(g, run):
         "lost newest": lost[newest].mean(),
         "damage retold": damage[retold].mean(),
         "damage other": damage[~retold].mean(),
+        "mixed stories": mixed,
+        "stories": len(told_often),
     }
 
 
@@ -63,6 +73,8 @@ def column(numbers, cue_threshold):
             f"{100 * numbers['lost oldest']:.0f} / {numbers['lost newest']:.0%}",
         "damage of retold vs other memories":
             f"{numbers['damage retold']:.2f} / {numbers['damage other']:.2f}",
+        "stories told more than once with mixed labels":
+            f"{numbers['mixed stories']:.1f} of {numbers['stories']:.0f}",
     }
 
 

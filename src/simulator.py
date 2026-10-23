@@ -3,6 +3,8 @@ see. One class is defined, Simulator, to make it easy to configure and run the s
 informed by literature.
 
 - rule 1: the later the session a memory comes from, the more damage it starts with
+- shared fate: the tellings of one story (an important episode) act as one memory, as old as its
+  first telling, with one damage and one label
 - rule 2: retold and significant memories (and musical or emotional ones, if switched on) are tougher
 - rule 3: damage leaks to linked memories for a few rounds and only ever grows
 - rule 4: recall without any cue first (free recall), then with the strongest working link as a
@@ -94,6 +96,8 @@ class Simulator:
             t_musical=0.0,
             t_emotional=0.0,
             t_max=0.9,
+            # Shared fate
+            shared_fate=True,
             # Rule 3
             max_cue=0.9,
             rounds=5,
@@ -111,9 +115,9 @@ class Simulator:
         """
         Rule 1, memories from later sessions start with more damage (Ribot, Stramba-Badiale et al.):
         recency_floor: damage in the first session, above 0 so old memories can get damage too.
-            At 0.1 old normal memories are lost less than newer important ones (6% vs 9% at
-            severe), so age matters more than importance. At 0.3 and 0.5 that order flipped.
-            See analysis/compare_floor.py
+            At 0.1 old normal memories are lost less than newer important ones, so age matters
+            more than importance. At 0.3 and 0.5 that order flipped. See
+            analysis/compare_settings.py
         seed_noise: how much the starting damage differs between runs. At 0.5 two runs agree on
             about 70% of labels, at 0.2 it was 86% and runs were too alike
 
@@ -128,6 +132,12 @@ class Simulator:
             unfamiliar melodies, is typically impaired" (Baird and Samson)
         t_emotional: toughness of emotional memories, off since significance already covers this
         t_max: highest toughness, below 1 so no memory is immune
+
+        Shared fate, one story told several times is one memory in the brain, not several:
+        shared_fate: when True, the tellings of an episode (add_importance) start as old as the
+            first telling, share one damage, and are cued by the best link of any telling, so they
+            always get the same label. Off, each telling is damaged on its own and the same story
+            could be remembered and lost at once
 
         Rule 3, damage leaks to linked memories (Raj et al.):
         max_cue: highest chance one link type brings up the other memory, below 1 so no single
@@ -157,6 +167,7 @@ class Simulator:
         self.t_musical = t_musical
         self.t_emotional = t_emotional
         self.t_max = t_max
+        self.shared_fate = shared_fate
         self.max_cue = max_cue
         self.rounds = rounds
         self.leak = leak
@@ -172,8 +183,18 @@ class Simulator:
         self.rng = np.random.default_rng(0)
         self.weights = self.combine_link_types()
 
-        # build the matrix that averages over a memory's neighbours, weighted by link weight
+        # each memory's story: the memories of its episode, or only itself
+        self.story = self.stories()
+
+        # build the matrix that gives every memory its story's average damage
         position = {node: index for index, node in enumerate(self.g.nodes)}
+        self.position = position
+        self.story_average = np.zeros((len(self.g), len(self.g)))
+        for node, members in self.story.items():
+            for member in members:
+                self.story_average[position[node], position[member]] = 1 / len(members)
+
+        # build the matrix that averages over a memory's neighbours, weighted by link weight
         matrix = np.zeros((len(self.g), len(self.g)))
         for (node_a, node_b), weight in self.weights.items():
             matrix[position[node_a], position[node_b]] = weight
@@ -238,6 +259,25 @@ class Simulator:
             label_shares=label_shares(labels)
         )
 
+    def stories(self):
+        """Each memory's story, as {node: [nodes]}: all memories of its episode when shared_fate is
+        on and it has one, otherwise only the memory itself."""
+        # every memory starts as a story of its own
+        story = {node: [node] for node in self.g.nodes}
+        if not self.shared_fate:
+            return story
+
+        # the memories of one episode share one story
+        episodes = {}
+        for node in self.g.nodes:
+            episode = self.g.nodes[node].get("episode")
+            if episode is not None:
+                episodes.setdefault(episode, []).append(node)
+        for members in episodes.values():
+            for node in members:
+                story[node] = members
+        return story
+
     def combine_link_types(self):
         """One weight per link from 0.5 to 1, for how strongly the two memories are associated.
 
@@ -270,16 +310,21 @@ class Simulator:
     def newest_first(self):
         """Rule 1: seed damage between 0 and 1, from recency_floor in the first session up to 1 in
         the last, with noise."""
+        # each memory's session, which for a story is the session of its first telling
+        sessions = np.array([min(self.g.nodes[member]["session"] for member in self.story[node])
+                             for node in self.g.nodes], dtype=float)
+
         # where each memory's session lies, from 0 for the first session to 1 for the last (all 0
         # when there is only one session)
-        sessions = np.array([self.g.nodes[node]["session"] for node in self.g.nodes], dtype=float)
         position = (sessions - sessions.min()) / max(sessions.max() - sessions.min(), 1.0)
 
         # seed damage rises evenly from recency_floor in the first session to 1 in the last
         seed_damage = self.recency_floor + (1 - self.recency_floor) * position
 
-        # add noise, so runs differ
-        seed_damage *= np.exp(self.rng.normal(0, self.seed_noise, len(self.g)))
+        # add noise, so runs differ, and give every telling of a story the noise of its first member
+        noise = self.rng.normal(0, self.seed_noise, len(self.g))
+        noise = noise[[self.position[self.story[node][0]] for node in self.g.nodes]]
+        seed_damage *= np.exp(noise)
         return np.clip(seed_damage, 0, 1)
 
     def resistance(self):
@@ -306,27 +351,31 @@ class Simulator:
         neighbours' damage.
 
         The part is a weighted average over its links, scaled by leak and its own toughness. Damage
-        only grows and stays between 0 and 1.
+        only grows and stays between 0 and 1. With shared fate, the tellings of a story share the
+        average of the damage that reaches them, so a story takes damage through all its tellings.
         """
         # start from the seed damage, scaled by the damage level and lowered by toughness
-        damage = np.clip(level * (1 - toughness) * seed_damage, 0, 1)
+        damage = self.story_average @ np.clip(level * (1 - toughness) * seed_damage, 0, 1)
 
         # each round, every memory takes on leak times its neighbours' average damage, lowered by
         # its toughness
         for _ in range(self.rounds):
             leaked_in = self.leak * (1 - toughness) * (self.neighbour_average @ damage)
-            damage = np.clip(damage + leaked_in, 0, 1)
+            damage = np.clip(self.story_average @ (damage + leaked_in), 0, 1)
         return damage
 
-    def best_link(self, node, strength):
-        """The strongest link from node to a neighbour, as (strength, neighbour), or (0.0, None)
-        when the node has no links."""
-        # every neighbour with the strength of its link, stored once as (node, neighbour) or the
-        # other way round
+    def story_link(self, node, strength):
+        """The strongest link from any telling of node's story to a memory outside the story, as
+        (strength, neighbour), so all tellings share one cue. Without shared fate this is just the
+        memory's own strongest link."""
+        members = self.story[node]
         links = []
-        for neighbour in self.g.neighbors(node):
-            link = (node, neighbour) if (node, neighbour) in strength else (neighbour, node)
-            links.append((strength[link], neighbour))
+        for member in members:
+            for neighbour in self.g.neighbors(member):
+                if neighbour in members:
+                    continue
+                link = (member, neighbour) if (member, neighbour) in strength else (neighbour, member)
+                links.append((strength[link], neighbour))
         return max(links, default=(0.0, None))
 
     def cue_test(self, damage, erase_threshold):
@@ -352,7 +401,7 @@ class Simulator:
         # label every memory, and remember the cue for the hard ones
         labels, cue = {}, {}
         for node in self.g.nodes:
-            best_strength, neighbour = self.best_link(node, strength)
+            best_strength, neighbour = self.story_link(node, strength)
             if damage_of[node] >= erase_threshold:
                 labels[node] = "lost"
             elif 1 - damage_of[node] >= self.free_recall_threshold:
@@ -392,7 +441,7 @@ class Simulator:
                 continue
 
             # every try goes for free recall first, then for recall with the cue
-            best_strength, _ = self.best_link(node, strength)
+            best_strength, _ = self.story_link(node, strength)
             p_free = sigmoid(1 - damage_of[node] - self.free_recall_threshold)
             p_cue = sigmoid(best_strength - self.cue_threshold)
             tries[node] = []

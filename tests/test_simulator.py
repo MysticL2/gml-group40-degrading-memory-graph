@@ -51,6 +51,25 @@ class TestRules(unittest.TestCase):
         self.assertEqual(labels, {0: "hard", 1: "accessible", 2: "lost"})
         self.assertEqual(cue, {0: 1})
 
+    def test_tellings_of_a_story_share_age_damage_and_label(self):
+        # 0 and 2 tell one story (first told in session 1), 1 is a normal memory from session 10
+        # that is only linked to the later telling 2
+        g = graph([1, 10, 10, 1], links=[(1, 2), (0, 3)], episode={0: 7, 2: 7})
+        sim = Simulator(g, seed_noise=0)
+        seed = sim.newest_first()
+        self.assertAlmostEqual(seed[0], seed[2])
+        self.assertLess(seed[2], seed[1])
+        damage = sim.spread(seed, sim.resistance(), 0.5)
+        self.assertAlmostEqual(damage[0], damage[2])
+        labels = sim.cue_test(damage, 0.9)[0]
+        self.assertEqual(labels[0], labels[2])
+
+    def test_without_shared_fate_tellings_are_damaged_alone(self):
+        g = graph([1, 10, 10, 1], links=[(1, 2), (0, 3)], episode={0: 7, 2: 7})
+        sim = Simulator(g, seed_noise=0, shared_fate=False)
+        seed = sim.newest_first()
+        self.assertLess(seed[0], seed[2])
+
 
 class TestCalibration(unittest.TestCase):
     def test_labels_hit_the_severity_shares(self):
