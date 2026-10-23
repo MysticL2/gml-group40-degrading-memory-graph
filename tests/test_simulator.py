@@ -155,6 +155,48 @@ class TestCalibration(unittest.TestCase):
         self.assertEqual(first.link_labels, sim.run("mild", seed=3).link_labels)
 
 
+class TestRunsAndTries(unittest.TestCase):
+    def setUp(self):
+        # a small-world graph where only the even memories have a question
+        rng = np.random.default_rng(0)
+        self.g = nx.connected_watts_strogatz_graph(120, 6, 0.2, seed=0)
+        for node in self.g.nodes:
+            self.g.nodes[node].update(session=int(rng.integers(1, 30)),
+                                      questions=["q"] if node % 2 == 0 else [])
+        for node_a, node_b in self.g.edges:
+            self.g[node_a][node_b]["types"] = {"topic": float(rng.uniform(0.5, 1.0))}
+        self.sim = Simulator(self.g)
+
+    def test_other_seed_gives_another_run(self):
+        self.assertNotEqual(self.sim.run("medium", 0).labels, self.sim.run("medium", 1).labels)
+
+    def test_random_control_moves_the_damage(self):
+        realistic = self.sim.run("medium", 0).damage
+        shuffled = Simulator(self.g, shuffle_damage=True).run("medium", 0).damage
+        self.assertNotEqual(realistic, shuffled)
+        self.assertAlmostEqual(sorted(realistic.values()), sorted(shuffled.values()))
+
+    def test_only_memories_with_a_question_get_tries(self):
+        run = self.sim.run("medium", 0)
+        self.assertEqual(len(run.observed), round(0.2 * 120))
+        self.assertTrue(all(node % 2 == 0 for node in run.observed))
+        self.assertEqual(set(run.tries), set(run.observed))
+        self.assertTrue(all(len(tries) == 5 for tries in run.tries.values()))
+
+    def test_tries_follow_the_label(self):
+        # over many runs: accessible memories mostly come back without a cue, lost ones almost never
+        # (tries are noisy near the thresholds, so a memory just past one sometimes still comes back)
+        results = {label: [] for label in ("accessible", "hard", "lost")}
+        for seed in range(10):
+            run = self.sim.run("medium", seed)
+            for node, tries in run.tries.items():
+                results[run.labels[node]] += tries
+        share = lambda label, result: results[label].count(result) / len(results[label])
+        self.assertGreater(share("accessible", "free_recall"), 0.5)
+        self.assertGreater(share("lost", "no_recall"), 0.95)
+        self.assertGreater(share("hard", "cued_recall"), share("lost", "cued_recall"))
+
+
 class TestSplit(unittest.TestCase):
     def test_patients_are_split_without_overlap(self):
         split = split_seeds(50)

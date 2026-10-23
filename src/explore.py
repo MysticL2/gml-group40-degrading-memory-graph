@@ -1,5 +1,5 @@
 """Explore one person's memory map in the browser: zoom in and out, click memories and links, and run the
-damage simulator with your own settings.
+damage simulator (src/simulator.py) for any patient and severity.
 
 Run from the main folder:
     python src/explore.py                 (Calvin)
@@ -10,7 +10,7 @@ then open http://127.0.0.1:8050 in a browser. Building the map takes about half 
 Three views:
     Healthy map           the map the model sees
     After damage          the simulator's hidden answer key (the model never sees this)
-    What the carer sees   the healthy map plus the answer counts of the memories that were asked about
+    What the carer sees   the healthy map plus the recall tries of the memories that were asked about
 
 Built on Dash Cytoscape (Cytoscape.js inside a small Dash web page). This is a tool for us to look at
 the data: it shows the hidden answer key on purpose, so nothing here is ever a model input.
@@ -28,25 +28,30 @@ sys.path.insert(0, os.path.dirname(__file__))
 from build_graph import EDGE_TYPES
 from load_graph import load_graph
 from one_person import LABEL_COLORS, LINK_COLORS, ROUTE_TYPES
-from retold import add_retold
-from simulate import DEFAULTS, LABELS, cue_path, simulate
+from simulator import SEVERITY, Simulator, add_importance
 
-STATE_COLORS = {0: "#14898B", 1: "#E8853A", 2: "#C9CED6"}  # accessible, hard to reach, lost (as on the slides)
+STATE_COLORS = {"accessible": "#14898B", "hard": "#E8853A", "lost": "#C9CED6"}  # as on the slides
 NOT_ASKED = "#E6E8EC"
-CAUSE_TEXT = {
-    "none": "untouched",
-    "seed": "damage started here (one of the newest memories)",
-    "spread": "damage spread here from a linked memory",
-    "cut_off": "weakened, and every route to a healthy memory broke",
-}
-LABEL_TEXT = {0: "accessible", 1: "hard to reach", 2: "lost"}
+LABEL_TEXT = {"accessible": "accessible", "hard": "hard to reach", "lost": "lost"}
+TRY_TEXT = {"free_recall": "came back without a cue", "cued_recall": "came back with the cue",
+            "no_recall": "did not come back"}
 
 name = sys.argv[1] if len(sys.argv) > 1 else "Calvin"
 conv = sys.argv[2] if len(sys.argv) > 2 else None
 print("Building the memory map (about half a minute) ...")
-g = add_retold(load_graph(name, conv))
+g = load_graph(name, conv)
+try:
+    g = add_importance(g)
+except FileNotFoundError:
+    # only people with reviewed important memories have these files, everyone else has none
+    print(f"No reviewed important memories for {name}, so no memory gets extra toughness")
+    for i in g:
+        g.nodes[i].update(episode=None, role=None, retold=False, significance=1)
 pos = nx.spring_layout(g, seed=0, k=0.35)  # the same layout as one_person.py, so it matches the pictures
 SESSIONS = max(g.nodes[i]["session"] for i in g)
+
+# one simulator per damage pattern, each calibrates a severity the first time it is used
+SIMULATORS = {"realistic": Simulator(g), "random": Simulator(g, shuffle_damage=True)}
 
 
 def edge_id(a, b):
@@ -54,8 +59,35 @@ def edge_id(a, b):
 
 
 @lru_cache(maxsize=64)
-def run_for(seed, seeds_by, p_erase, p_spread, p_break):
-    return simulate(g, seed, seeds_by=seeds_by, p_erase=p_erase, p_spread=p_spread, p_break=p_break)
+def run_for(seed, severity, pattern):
+    return SIMULATORS[pattern].run(severity, seed)
+
+
+def cue_path(run, memory):
+    """For a hard-to-reach memory: the chain of cues from it to an accessible memory, as a list
+    [memory, cue, cue of the cue, ..., accessible one]. None for any other memory."""
+    if run.labels[memory] != "hard":
+        return None
+    path = [memory]
+    while path[-1] in run.cue:
+        path.append(run.cue[path[-1]])
+    return path
+
+
+def recalled(run, i):
+    """How many of a memory's recall tries came back, with or without a cue."""
+    return sum(1 for result in run.tries[i] if result != "no_recall")
+
+
+def why(run, i):
+    """Why the memory got its label, in words."""
+    if run.labels[i] == "accessible":
+        return "comes back without a cue"
+    if run.labels[i] == "hard":
+        return "comes back with a cue, through a chain of working links"
+    if run.damage[i] >= run.erase_threshold:
+        return "erased: too much damage"
+    return "not erased, but no chain of working links leads to a memory they can recall"
 
 
 def colour_healthy(i, colour_by):
@@ -63,9 +95,9 @@ def colour_healthy(i, colour_by):
     if colour_by == "route":
         return LABEL_COLORS.get(node["label"], "#9AA0A6")
     if colour_by == "story":
-        if node["group"] is None:
+        if node["episode"] is None:
             return NOT_ASKED
-        return matplotlib.colors.to_hex(matplotlib.colormaps["tab10"](node["group"] % 10))
+        return matplotlib.colors.to_hex(matplotlib.colormaps["tab20"](node["episode"] % 20))
     return matplotlib.colors.to_hex(matplotlib.colormaps["viridis"]((node["session"] - 1) / max(SESSIONS - 1, 1)))
 
 
@@ -76,15 +108,16 @@ def elements(view, colour_by, link_types, run):
         if view == "healthy":
             colour = colour_healthy(i, colour_by)
         elif view == "damage":
-            colour = STATE_COLORS[run["y"][i]]
-            classes.append(LABELS[run["y"][i]])
+            colour = STATE_COLORS[run.labels[i]]
+            classes.append(run.labels[i])
         else:  # what the carer sees
-            if run["revealed"][i]:
-                colour = matplotlib.colors.to_hex(matplotlib.colormaps["RdYlGn"](run["answers"][i] / 5))
-                label = f"{run['answers'][i]}/5"
+            if i in run.tries:
+                share = recalled(run, i) / len(run.tries[i])
+                colour = matplotlib.colors.to_hex(matplotlib.colormaps["RdYlGn"](share))
+                label = f"{recalled(run, i)}/{len(run.tries[i])}"
             else:
                 colour = NOT_ASKED
-        if view != "healthy" and run["revealed"][i]:
+        if view != "healthy" and i in run.tries:
             classes.append("asked")
         out.append({"data": {"id": str(i), "label": label, "colour": colour},
                     "position": {"x": 1000 * pos[i][0], "y": 1000 * pos[i][1]},
@@ -93,7 +126,7 @@ def elements(view, colour_by, link_types, run):
         types = [t for t in EDGE_TYPES if t in d["types"]]
         if not set(types) & set(link_types):
             continue
-        broken = view == "damage" and run["edge_y"][(min(a, b), max(a, b))] == 0
+        broken = view == "damage" and run.link_labels[(min(a, b), max(a, b))] == "broken"
         out.append({"data": {"id": edge_id(a, b), "source": str(a), "target": str(b),
                              "colour": LINK_COLORS[types[0]]},
                     "classes": "broken" if broken else ""})
@@ -130,7 +163,7 @@ def highlight(selected, view, run):
     if selected["kind"] == "node":
         rules.append({"selector": f'node[id = "{selected["id"]}"]',
                       "style": {"border-width": 4, "border-color": "#F25F5C", "width": 30, "height": 30}})
-        path = cue_path(g, run, selected["id"]) if view == "damage" else None
+        path = cue_path(run, selected["id"]) if view == "damage" else None
         if path:  # the hint chain to the nearest accessible memory
             rules += [{"selector": f'node[id = "{n}"]', "style": {"opacity": 1}} for n in path]
             rules += [{"selector": f'edge[id = "{edge_id(x, y)}"]',
@@ -147,8 +180,11 @@ def snippet(i, n=80):
 def node_details(i, view, run):
     node = g.nodes[i]
     kinds = {t: sum(1 for j in g[i] if t in g[i][j]["types"]) for t in EDGE_TYPES}
-    story = (f"retold story {node['group']}, told in {node['mentions']} sessions"
-             if node["group"] is not None else "told once")
+    if node["episode"] is None:
+        story = "not an important memory"
+    else:
+        why_important = "retold" if node["retold"] else "significant"
+        story = f"important episode {node['episode']} ({why_important}), {node['role']}"
     parts = [html.H3(f"Memory {i} · session {node['session']}"),
              html.P(f"“{node['text']}”", className="quote"),
              html.Table([html.Tr([html.Td("Type"), html.Td(node["label"] or "-")]),
@@ -156,30 +192,35 @@ def node_details(i, view, run):
                          html.Tr([html.Td("Links"), html.Td(f"{g.degree(i)}: " + ", ".join(
                              f"{n} {t}" for t, n in kinds.items() if n))])])]
     if view == "carer":
-        parts.append(html.P(f"The carer asked 5 times: answered {run['answers'][i]}/5."
-                            if run["revealed"][i] else "Not asked: nothing is known about this memory's answers.",
-                            className="box"))
+        if i in run.tries:
+            parts.append(html.Div([html.P(f"The carer asked {len(run.tries[i])} times:"),
+                                   html.Ol([html.Li(TRY_TEXT[result]) for result in run.tries[i]])],
+                                  className="box"))
+        else:
+            parts.append(html.P("Not asked: nothing is known about this memory's recall.", className="box"))
     if view == "damage":
-        lab = run["y"][i]
-        asked = (f"asked: answered {run['answers'][i]}/5" if run["revealed"][i]
-                 else f"not asked (would have answered {run['answers'][i]}/5)")
-        rows = [("Label", LABEL_TEXT[lab]), ("State", run["state"][i]), ("Why", CAUSE_TEXT[run["cause"][i]]),
-                ("Carer", asked)]
-        if lab == 1:
-            rows.append(("Steps to a healthy memory", str(run["hops"][i])))
+        label = run.labels[i]
+        asked = (f"asked: {recalled(run, i)}/{len(run.tries[i])} tries came back" if i in run.tries
+                 else "not asked")
+        rows = [("Label", LABEL_TEXT[label]), ("Why", why(run, i)),
+                ("Damage", f"{run.damage[i]:.2f} (erased from {run.erase_threshold:.2f})"),
+                ("Toughness", f"{run.toughness[i]:.2f}"), ("Carer", asked)]
+        if label == "hard":
+            rows.append(("Steps to a memory they can recall", str(run.hops[i])))
         parts.append(html.Div([html.H4("Hidden answer key"),
                                html.Table([html.Tr([html.Td(k), html.Td(v)]) for k, v in rows])], className="box"))
-        path = cue_path(g, run, i)
+        path = cue_path(run, i)
         if path:
             parts.append(html.H4("Hint chain (thick teal links)"))
-            parts.append(html.Ol([html.Li(f"{n} ({LABEL_TEXT[run['y'][n]]}): {snippet(n)}") for n in reversed(path)]))
+            parts.append(html.Ol([html.Li(f"{n} ({LABEL_TEXT[run.labels[n]]}): {snippet(n)}")
+                                  for n in reversed(path)]))
     neighbours = []
     for j in sorted(g[i]):
         types = ", ".join(t for t in EDGE_TYPES if t in g[i][j]["types"])
         extra = ""
         if view == "damage":
-            works = run["edge_y"][(min(i, j), max(i, j))]
-            extra = f" · link {'works' if works else 'broken'} · {LABEL_TEXT[run['y'][j]]}"
+            works = run.link_labels[(min(i, j), max(i, j))] == "working"
+            extra = f" · link {'works' if works else 'broken'} · {LABEL_TEXT[run.labels[j]]}"
         neighbours.append(html.Li([html.B(f"{j}"), f" [{types}{extra}] {snippet(j)}"]))
     parts += [html.H4(f"Linked memories ({len(neighbours)})"), html.Ul(neighbours, className="neighbours")]
     return parts
@@ -190,9 +231,12 @@ def edge_details(a, b, view, run):
     rows = [html.Tr([html.Td(t), html.Td(f"weight {d['types'][t]}")]) for t in EDGE_TYPES if t in d["types"]]
     if "terms" in d:
         rows.append(html.Tr([html.Td("shared terms"), html.Td(", ".join(d["terms"]))]))
+    link = (a, b) if (a, b) in run.strength else (b, a)
+    rows.append(html.Tr([html.Td("combined weight"), html.Td(f"{SIMULATORS['realistic'].weights[link]:.2f}")]))
     if view == "damage":
         rows.append(html.Tr([html.Td("after damage"),
-                             html.Td("works" if run["edge_y"][(min(a, b), max(a, b))] else "broken")]))
+                             html.Td(f"{run.link_labels[(min(a, b), max(a, b))]}, "
+                                     f"strength {run.strength[link]:.2f}")]))
     return [html.H3(f"Link {a} – {b}"), html.Table(rows),
             html.P([html.B(f"{a}: "), g.nodes[a]["text"]]), html.P([html.B(f"{b}: "), g.nodes[b]["text"]])]
 
@@ -203,27 +247,23 @@ def legend(view, colour_by):
                          className="item")
     links = [item(LINK_COLORS[t], f"{t} link") for t in EDGE_TYPES]
     if view == "damage":
-        dots = [item(STATE_COLORS[k], LABEL_TEXT[k]) for k in (0, 1, 2)]
+        dots = [item(STATE_COLORS[k], LABEL_TEXT[k]) for k in STATE_COLORS]
         dots += [item("#ffffff", "asked by the carer", {"border": "3px solid #1d2433"}),
                  html.Span("Faint dashed link = broken. Click a hard-to-reach memory to see its hint chain.",
                            className="item")]
     elif view == "carer":
-        dots = [item(matplotlib.colors.to_hex(matplotlib.colormaps["RdYlGn"](k / 5)), f"{k}/5") for k in (0, 2, 3, 5)]
+        dots = [item(matplotlib.colors.to_hex(matplotlib.colormaps["RdYlGn"](k / 5)), f"{k}/5 came back")
+                for k in (0, 2, 3, 5)]
         dots.append(item(NOT_ASKED, "not asked"))
     elif colour_by == "route":
         dots = [item(LABEL_COLORS[t], t) for t in ROUTE_TYPES]
     elif colour_by == "story":
-        dots = [html.Span("Same colour = tellings of one retold story; grey = told once.", className="item")]
+        dots = [html.Span("Same colour = one important episode (its tellings share one fate); grey = not "
+                          "important.", className="item")]
     else:
         dots = [item(colour_healthy(min(g, key=lambda i: g.nodes[i]["session"]), "session"), "early session"),
                 item(colour_healthy(max(g, key=lambda i: g.nodes[i]["session"]), "session"), "late session")]
     return dots + links
-
-
-def slider(id_, label, value):
-    return html.Div([html.Label(label),
-                     dcc.Slider(id=id_, min=0, max=1, step=0.05, value=value,
-                                marks={0: "0", 0.5: "0.5", 1: "1"}, tooltip={"placement": "bottom"})])
 
 
 app = Dash(__name__, title="Memory map explorer")
@@ -259,7 +299,7 @@ app.layout = html.Div(className="page", children=[
         html.Label("Colour the healthy map by"),
         dcc.Dropdown(id="colour", value="session", clearable=False, options=[
             {"label": "session (age)", "value": "session"}, {"label": "memory type", "value": "route"},
-            {"label": "retold story", "value": "story"}]),
+            {"label": "important episode", "value": "story"}]),
         html.Label("Link types to show"),
         dcc.Checklist(id="links", value=EDGE_TYPES, options=EDGE_TYPES, inline=True),
         html.Label("Find a memory"),
@@ -270,12 +310,14 @@ app.layout = html.Div(className="page", children=[
         html.Label("Patient (seed)"),
         html.Div([dcc.Input(id="seed", type="number", min=0, step=1, value=0, style={"width": 80}),
                   html.Button("Next patient →", id="next", style={"marginLeft": 8})]),
-        html.Label("Damage starts at"),
-        dcc.RadioItems(id="seeds_by", value="age", inline=True, options=[
-            {"label": " newest memories ", "value": "age"}, {"label": " random memories", "value": "random"}]),
-        slider("p_erase", "Chance a hit memory is erased", DEFAULTS["p_erase"]),
-        slider("p_spread", "Chance damage spreads to a linked memory", DEFAULTS["p_spread"]),
-        slider("p_break", "Chance a link to a weak memory breaks", DEFAULTS["p_break"]),
+        html.Label("Severity"),
+        dcc.RadioItems(id="severity", value="medium", inline=True,
+                       options=[{"label": f" {severity} ", "value": severity} for severity in SEVERITY]),
+        html.Label("Damage pattern"),
+        dcc.RadioItems(id="pattern", value="realistic", options=[
+            {"label": " realistic (newest first, tough memories hold)", "value": "realistic"},
+            {"label": " random (the control)", "value": "random"}]),
+        html.Div("The first run of a severity takes a few seconds (calibration).", style={"fontSize": 12}),
         html.Div(id="summary", className="summary"),
     ]),
     html.Div(className="graph", children=[
@@ -287,12 +329,11 @@ app.layout = html.Div(className="page", children=[
     dcc.Store(id="selected"),
 ])
 
-SIM_INPUTS = [Input("seed", "value"), Input("seeds_by", "value"), Input("p_erase", "value"),
-              Input("p_spread", "value"), Input("p_break", "value")]
+SIM_INPUTS = [Input("seed", "value"), Input("severity", "value"), Input("pattern", "value")]
 
 
-def current_run(seed, seeds_by, p_erase, p_spread, p_break):
-    return run_for(int(seed or 0), seeds_by, p_erase, p_spread, p_break)
+def current_run(seed, severity, pattern):
+    return run_for(int(seed or 0), severity, pattern)
 
 
 @app.callback(Output("seed", "value"), Input("next", "n_clicks"), State("seed", "value"), prevent_initial_call=True)
@@ -317,12 +358,12 @@ def select(node, edge, found, _):
               Input("view", "value"), Input("colour", "value"), Input("links", "value"), *SIM_INPUTS)
 def draw(view, colour_by, link_types, *sim):
     run = current_run(*sim)
-    counts = [sum(1 for v in run["y"].values() if v == k) for k in (0, 1, 2)]
-    broken = sum(1 for ok in run["edge_y"].values() if not ok)
-    summary = [html.B(f"Patient {run['seed']}"), html.Br(),
+    counts = [sum(1 for label in run.labels.values() if label == k) for k in STATE_COLORS]
+    broken = sum(1 for label in run.link_labels.values() if label == "broken")
+    summary = [html.B(f"Patient {int(sim[0] or 0)}, {run.severity}"), html.Br(),
                f"{counts[0]} accessible · {counts[1]} hard to reach · {counts[2]} lost", html.Br(),
-               f"{broken} of {len(run['edge_y'])} links broken", html.Br(),
-               f"{sum(run['revealed'].values())} memories asked about by the carer"]
+               f"{broken} of {len(run.link_labels)} links broken", html.Br(),
+               f"{len(run.observed)} memories asked about by the carer"]
     return elements(view, colour_by, link_types, run), summary, legend(view, colour_by)
 
 
