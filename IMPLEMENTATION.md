@@ -1,8 +1,8 @@
 # What is built so far
 
-This file explains, in plain words, what the code does right now and where each part lives. How the graph was designed and why is in [README.md](README.md) and [DECISIONS.md](DECISIONS.md). The full project plan is in [CLAUDE.md](CLAUDE.md).
+This file explains, in plain words, what the code does right now and where each part lives. How the graph was designed and why is in [README.md](README.md) and [DECISIONS.md](DECISIONS.md).
 
-Last updated: 21 October 2026.
+Last updated: 23 October 2026 (the two simulator branches merged into one).
 
 ---
 
@@ -12,7 +12,7 @@ The project has five stations. The first two are built.
 
 ```
  [1] Healthy memory map  →  [2] Damage simulator  →  [3] Model inputs  →  [4] Models  →  [5] Scores
-      BUILT                     BUILT (version 0)        not built           not built      not built
+      BUILT                     BUILT (merged)           not built           not built      not built
 ```
 
 1. **Healthy memory map.** Turn one person's conversations into a network: memories are dots, links connect related memories.
@@ -29,8 +29,8 @@ We work on **one person: Calvin** (conversation 50 in LoCoMo, 136 memories).
 |---|---|
 | The healthy map (memories and links) | The damaged map |
 | What each memory says, its type, when it was said | Which memories are erased or weak |
-| Which memories are retellings of the same story | Which links broke |
-| Answer counts for 1 in 5 memories (for example "2 out of 5") | The true label of any memory |
+| Which memories belong to one important episode, and in how many sessions it is told | Which links broke |
+| Recall tries for 1 in 5 memories, only ones with a dataset question (for example "3 of 5 came back, 1 only with a cue") | The true label of any memory or link |
 
 Both maps are used, in different jobs. The **healthy** map is the model's input. The **damaged** map is the answer key it learns from and is graded on. If the model saw the damaged map, it could read the answer off it ("no links left, so lost") without learning anything.
 
@@ -57,172 +57,166 @@ Both maps are used, in different jobs. The **healthy** map is the model's input.
 
 ---
 
-## Station 1b: retold stories (new)
+## Station 1b: important memories on the map
 
-**File:** [src/retold.py](src/retold.py)
+**File:** `add_importance` in [src/simulator.py](src/simulator.py)
 
-**The problem.** Calvin tells some stories more than once. The Frank Ocean tour shows up in sessions 7, 14, 15, 24 and 25. These are not five memories. They are one memory told five times.
+**The problem.** Calvin tells some stories more than once. The Frank Ocean tour shows up in sessions 7, 14, 15, 24 and 25. These are not five memories. They are one memory told five times. Other memories are big life events (a car accident, a new house).
 
-**What the code does.** It finds memories that are retellings of each other. It reuses the team's existing rule from [analysis/repeated_memories.py](analysis/repeated_memories.py): very similar meaning (0.7 or more) and said in different sessions. Every memory then gets two extra pieces of information:
-- `group`: which story it belongs to (empty if it is told once)
-- `mentions`: in how many sessions the story is told (1 if told once)
+**What the code does.** It reads the **hand-reviewed** important episodes (`outputs/important_memories/<conv>_<person>_episodes.json`, made by [analysis/important_episodes.py](analysis/important_episodes.py)) and gives every memory:
 
-**Calvin:** 28 memories in 9 retold stories. The biggest has 6 tellings.
+| Attribute | Meaning |
+|---|---|
+| `episode` | Which important episode it belongs to, or empty when it is not important |
+| `role` | `central` (the main telling) or `retelling` |
+| `retold` | True when its episode is told in 3 or more sessions |
+| `mentions` | In how many sessions its episode is told (1 when it is not important) |
+| `significance` | The highest qwen3 score (1 to 5) in its episode when the episode is significant, otherwise 1 |
 
-**Why the model may see this.** A carer knows which stories a person keeps repeating. It is part of the healthy map, not the hidden damage.
+All tellings of one episode get the same values. **Calvin:** 29 important memories in 14 episodes. 4 episodes are retold (19 memories); the Frank Ocean tour has 7 memories over 5 sessions.
+
+**Why the model may see this.** A carer knows which stories a person keeps repeating and which events mattered to them. It is part of the healthy map, not the hidden damage.
+
+**Earlier version.** Branch 1's `src/retold.py` found retold stories automatically (9 stories). It is replaced by the hand-reviewed episodes, which the team checked and agreed on. Its ideas live on: shared fate, age of the first telling, and `mentions`.
 
 ---
 
-## Station 2: the damage simulator (new)
+## Station 2: the damage simulator
 
-**File:** [src/simulate.py](src/simulate.py)
-**Tests:** [tests/test_simulate.py](tests/test_simulate.py)
+**File:** [src/simulator.py](src/simulator.py)
+**Tests:** [tests/test_simulator.py](tests/test_simulator.py)
 
-### What it is
+This is the merge of two branches: Branch 2's `Simulator` (graded damage, toughness, weighted spreading, calibration) is the base. Branch 1's ideas were added to it (shared fate, labels by chains of working links, link labels, the split by patient, the explorer and its tests).
 
-A function, `simulate(graph, seed)`, that takes **any** healthy memory map and returns one damaged version of it. It only needs each memory to have a session number. The `seed` is a number that controls the randomness: the same seed always gives the exact same damage. Different seeds give different damage.
-
-So one healthy map plus 50 seeds gives **50 simulated patients**, each damaged a bit differently.
-
-### What one run does, step by step
-
-**Step 0: retold stories count as one memory.** All tellings of a story share one fate: if one is damaged, they all are. The story is as old as its **first** telling.
-
-**Step 1: pick where the damage starts.** The newest third of memories (the latest sessions) are the starting points, called *seeds*. A retold story counts as old if its first telling was early.
-
-**Step 2: hit the seeds.** Each seed memory is **erased** (gone) with a 70% chance, or else **weak** (still stored, but faded).
-
-**Step 3: spread one step.** Each memory linked to a seed becomes **weak** with a 50% chance. One roll per memory, no matter how many seeds it touches.
-
-**Step 4: break links.**
-- A link to an erased memory always breaks.
-- A link to a weak memory breaks with a 70% chance.
-- A link between two healthy memories always stays.
-
-**Step 5: give each memory its label.**
-- Healthy → **accessible**
-- Erased → **lost**
-- Weak → **hard to reach** if you can still walk along unbroken links from it to some healthy memory (any number of steps). If no such path exists, it is **lost** too (cut off: no cue can reach it).
-
-**Step 6: ask questions, like a carer would.** Every memory is "asked" 5 times. The chance of an answer each time depends on its label:
-
-| Label | Chance of answering each time |
-|---|---|
-| accessible | 90% |
-| hard to reach | 40% |
-| lost | 5% |
-
-Then 1 in 5 memories are picked at random to be **revealed**. Only for those does the model see the count (for example "2 out of 5"). The rest look unknown.
-
-### A tiny example
-
-Five memories in a line, A – B – C – D – E, where E is the newest.
-
-1. Say only E is a seed. It turns out **weak** (not erased).
-2. Damage spreads to D: D becomes **weak**.
-3. The link D–E breaks. The link C–D survives.
-4. Labels:
-   - A, B, C are **accessible**.
-   - D is **hard to reach**: one step to C, which is healthy.
-   - E is **lost**: its only link broke, so nothing reaches it. It is "cut off".
-
-### What comes out of one run
-
-| Name | What it holds |
-|---|---|
-| `y` | The label of every memory: 0 accessible, 1 hard to reach, 2 lost |
-| `state` | strong, weak or erased |
-| `cause` | Why: `seed`, `spread`, `cut_off` or `none` (kept for the explainability part later) |
-| `hops` | For hard-to-reach memories: how many steps to the nearest healthy memory |
-| `edge_y` | Every link: 1 still works, 0 broken |
-| `answers` | Correct answers out of 5, for every memory |
-| `revealed` | Which memories' answers the model may see |
-
-### The settings
-
-All in one place, `DEFAULTS` at the top of [src/simulate.py](src/simulate.py):
-
-| Setting | Value | Meaning |
-|---|---|---|
-| `seeds_by` | `"age"` | Start the damage at the newest memories (`"random"` for the control test) |
-| `seed_frac` | 1/3 | Share of memories that are seeds |
-| `p_erase` | 0.7 | Chance a seed is erased instead of weak |
-| `p_spread` | 0.5 | Chance damage spreads to a linked memory |
-| `p_break` | 0.7 | Chance a link to a weak memory breaks |
-| `tries` | 5 | Questions per memory |
-| `p_answer` | 0.9 / 0.4 / 0.05 | Answer chance for accessible / hard / lost |
-| `reveal_frac` | 0.2 | Share of memories whose answers the model sees |
-
-**Why 0.7 / 0.5 / 0.7.** With 0.5 everywhere, *hard to reach* came out bigger than *lost*. The plan says it should be the smallest group, because in Alzheimer's, hints help less than you would hope. These values fix that and keep as many hard-to-reach memories far from healthy ones as possible. That "far away" part is what a graph model is needed for. The full comparison table is in [CLAUDE.md](CLAUDE.md), section 6.1.
-
-### What it gives on Calvin (50 runs)
-
-| | Accessible | Hard to reach | Lost |
-|---|---|---|---|
-| Damage starts at newest memories (normal) | 44% | 27% | 29% |
-| Damage starts at random memories (control) | 38% | 30% | 32% |
-
-- Every run has at least 26 hard-to-reach memories.
-- About 8 weak memories per run are cut off and become lost.
-- Steps from a hard-to-reach memory to the nearest healthy one: 1 step 82%, 2 steps 16%, 3 or more 2%.
-
-### How the four research rules are used
-
-The midterm slides promised four rules. Version 0 uses some of them on purpose: we start simple and add one rule at a time, checking each time whether results change.
-
-| Rule (slide 8) | In version 0? | How |
-|---|---|---|
-| 1. **Newest first** (Ribot's law) | **Yes** | Damage starts at the newest third of memories |
-| 2. **Some memories resist** (told often, music, strong feelings) | **Not yet** | `mentions` and memory types are ready, but not used to make memories tougher. Next to add. The only part already in: retold stories are as old as their first telling, so they are safer. |
-| 3. **Spreads along links** (Raj et al.) | **Partly** | Damage spreads one step only. Spreading further, step by step, is a planned upgrade. |
-| 4. **Cues set the label** (Grober & Buschke; Tulving & Pearlstone) | **Yes** | Hard to reach = weak, but a chain of working links still leads to a healthy memory |
-
-### How to run it
-
-```bash
-conda activate gml
-python src/simulate.py            # label mix for Calvin over 50 runs
-python src/simulate.py --random   # the same, with random damage (the control)
-```
-
-In your own code:
+### How to use it
 
 ```python
 from load_graph import load_graph
-from retold import add_retold
-from simulate import simulate
+from simulator import SEVERITY, Simulator, add_importance, split_seeds
 
-g = add_retold(load_graph("Calvin"))
-run = simulate(g, seed=0)
-run["y"]          # labels
-run["edge_y"]     # which links still work
+g = add_importance(load_graph("Calvin"))
+sim = Simulator(g)                      # or Simulator(g, leak=0.6) to change a setting
+run = sim.run("medium", seed=0)         # one simulated patient
+
+run.labels        # task 1: accessible, hard or lost, per memory
+run.link_labels   # task 2: working or broken, per link (smaller id, larger id)
+run.observed      # the memories the carer asked about
+run.tries         # their 5 recall tries: free_recall, cued_recall or no_recall
+```
+
+The same seed always gives the exact same patient. One healthy map plus 50 seeds gives 50 simulated patients.
+
+### What one run does, step by step
+
+**Rule 1: newest first** (Ribot's law). Every memory starts with some damage. Memories from the first session start low (`recency_floor`, 0.1), memories from the last session start at 1, with random noise in between, so patients differ.
+
+**Shared fate.** All tellings of one important episode are **one memory**: they are as old as the **first** telling, share one damage value, and are cued by the best link of any telling. So they always get the same label.
+
+**Rule 2: tough memories resist.** Retold memories (`t_retold`, 0.3) and significant ones (`t_significance`, up to 0.1) keep less of the damage that reaches them. Musical and emotional toughness exist but are off, since the sources disagree (reasons in the code).
+
+**Rule 3: damage spreads along links** (Raj et al.). Over 5 rounds, each memory takes on part (`leak`, 0.3) of the damage of its neighbours, weighted by link strength. A strong link to a damaged memory passes on more damage than a weak one.
+
+**Rule 4: cues set the label** (Tulving & Pearlstone; Grober & Buschke).
+- **accessible:** little damage, comes back without a cue
+- **hard to reach:** not erased, and a **chain of working links** leads to an accessible memory. The cue is the first step of that chain
+- **lost:** erased (too much damage), or no chain reaches anything the person can still recall
+
+A link works while its strength (its weight × how intact both memories are) is at least 0.2 and neither memory is erased. Otherwise it is **broken**: that is the task 2 label.
+
+**Recall tries: what the model sees.** For 1 in 5 memories, chosen only among those with a dataset question (62 for Calvin), the carer asks 5 times. Each try comes back without a cue, with the cue, or not at all, with a bit of noise. Cued recall works only if every link of the chain works.
+
+### Link strength
+
+Each link gets one weight from its types. Each type is a chance that one memory brings up the other:
+- conversation: 0.9
+- topic: its similarity (0.5 to 0.9)
+- term: by **rank** among all term links, from 0.5 to 0.9. By rank, so one very high term weight does not push all the others down to 0.5
+
+The weight is the chance that **at least one** type brings it up: 1 − (1 − chance₁) × (1 − chance₂) × …. Every type is capped at 0.9 (`max_cue`), so no single type makes a link certain, and links with more types are stronger.
+
+### Severity and calibration
+
+| Severity | Target: accessible / hard / lost |
+|---|---|
+| mild | 70 / 20 / 10% |
+| medium | 50 / 30 / 20% |
+| severe | 30 / 30 / 40% |
+
+The overall damage level and the erase threshold are not set by hand. For each severity they are picked **once**, so the labels hit the target **on average** over 20 calibration runs (with their own seeds, from 1,000,000 on). Every run of that severity then uses them, so each patient varies around the target, as real patients do. (`calibrate_each_run=True` makes every run hit the target exactly instead, but then a model could learn "exactly 10% are lost".)
+
+### The settings and why
+
+| Setting | Value | Why |
+|---|---|---|
+| `recency_floor` | 0.1 | At 0.1, old normal memories are lost **less** than newer important ones, which matches the literature. At 0.5 the order breaks. See `analysis/compare_settings.py` |
+| `seed_noise` | 0.5 | Two runs agree on about 70% of labels; at 0.2 runs were too alike |
+| `t_retold` | 0.3 | Rehearsed memories hold up better (Müller et al.). Lower values change little |
+| `t_significance` | 0.1 | Weak, since emotion helps memory in some studies and hurts it in others (De Vita et al.) |
+| `t_max` | 0.9 | No memory is immune |
+| `max_cue` | 0.9 | No single link type is certain. Our own choice |
+| `rounds`, `leak` | 5, 0.3 | How far and how strongly damage spreads. See the note on leak below |
+| `free_recall_threshold`, `cue_threshold` | 0.6, 0.2 | Strength needed to come back alone, and for a link to work |
+| `observed`, `tries`, `try_noise` | 0.2, 5, 0.05 | Midterm plan: 1 in 5 memories, 5 tries. At 0.05 accessible memories come back freely in about 83% of tries |
+| `shuffle_damage` | False | True for the random control: same amount of damage, on random memories |
+
+**A note on leak.** Branch 2 found that the GCN only beat the baselines at `leak` 0.6. That makes sense: when damage does not spread along links, neighbours tell the model nothing. But we do **not** pick leak because our model wins, since that is the "easy by construction" problem from the midterm feedback. Leak 0.6 still keeps the literature order (see below), but only just at severe (old normal 18% vs newer important 21% lost). So **0.3 stays the default, and model results are reported at both 0.3 and 0.6.**
+
+### What it gives on Calvin (20 runs per severity)
+
+| | mild | medium | severe |
+|---|---|---|---|
+| accessible / hard / lost | 70 / 19 / 11% | 51 / 29 / 20% | 30 / 31 / 40% |
+| lowest to highest accessible over the runs | 63–77% | 45–57% | 23–37% |
+| broken links | 15% | 30% | 57% |
+| lost: erased / no chain | 14.1 / 0.9 | 24.8 / 2.0 | 41.8 / 12.3 |
+| damage, oldest vs newest third of sessions | 0.24 / 0.40 | 0.30 / 0.49 | 0.40 / 0.65 |
+| damage, retold vs other memories | 0.17 / 0.35 | 0.21 / 0.44 | 0.28 / 0.58 |
+| hard memories: mean chain length / chains longer than 1 link | 1.03 / 0.7 | 1.07 / 2.8 | 1.20 / 7.3 |
+| retold stories with mixed labels | 0 of 4 | 0 of 4 | 0 of 4 |
+
+The severities do not overlap. The healthy mean link strength is 0.73.
+
+**Literature order** (share lost, severe, current settings; age = first telling):
+
+| old important | old normal | newer important | newer normal |
+|---|---|---|---|
+| 0% | 9% | 26% | 61% |
+
+Age matters most, and importance helps within each age group. This holds at every severity for every setting we tried with `recency_floor` up to 0.3, and for `leak` 0.6. Only 6 memories are newer and important, so that column is noisy.
+
+### How to check it
+
+```bash
+python analysis/damage_stats.py       # the table above
+python analysis/compare_settings.py   # the literature order for several settings
+python analysis/damage_pictures.py    # pictures of the graph after each severity
 ```
 
 **Tip:** if your internet is off or slow, start with `HF_HUB_OFFLINE=1`. Otherwise the text model keeps trying to check for updates online and takes minutes.
 
 ---
 
-## Seeing it: the memory map explorer (new)
+## Seeing it: the memory map explorer
 
 **File:** [src/explore.py](src/explore.py)
 
-A small web page for looking at the map and the simulator. It's built on **Dash Cytoscape**: Cytoscape.js, a common network-drawing library, inside a Python web page. Zooming, dragging and clicking come with the library. Our file only connects it to the map and the simulator.
+A small web page for looking at the map and the simulator. It's built on **Dash Cytoscape**: Cytoscape.js, a common network-drawing library, inside a Python web page.
 
 ```bash
-conda activate gml
 python src/explore.py          # wait about half a minute, then open http://127.0.0.1:8050
+python src/explore.py Melanie  # another person (no important memories, so no extra toughness)
 ```
 
 What you can do:
 - **Zoom and move:** scroll to zoom, drag the background to move, drag a memory to move it.
 - **Three views:**
-  - *Healthy map*: what the model gets. Colour by session, memory type or retold story.
+  - *Healthy map*: what the model gets. Colour by session, memory type or important episode.
   - *After damage*: the hidden answer key. Teal = accessible, orange = hard to reach, grey = lost; faint dashed lines = broken links.
-  - *What the carer sees*: only the asked memories are coloured, red to green by their answer count ("2/5"); the rest are blank.
-- **Click a memory:** its text, type, story and links appear on the right, and its neighbours light up. In the damage view you also see its label, why it got that label, and its answer count. For a hard-to-reach memory, the **hint chain** to the nearest healthy memory is drawn as thick teal links.
-- **Click a link:** its types, weights and shared terms; in the damage view, whether it broke.
+  - *What the carer sees*: only the asked memories are coloured, red to green by how many of the 5 tries came back; the rest are blank.
+- **Click a memory:** its text, type, episode and links. In the damage view also its label, why it got that label, its damage and toughness, and its tries. For a hard-to-reach memory, the **hint chain** to a memory they can recall is drawn as thick teal links.
+- **Click a link:** its types, weights, shared terms and combined weight; in the damage view, whether it broke and its strength.
 - **Find a memory** by typing a word.
-- **Run the simulator:** change the patient (seed), "Next patient →", newest vs. random damage, and the three chances. The map and the counts update at once.
+- **Run the simulator:** change the patient (seed), "Next patient →", the severity, and realistic vs. random damage. The first run of a severity takes a few seconds (calibration).
 
 The page shows the hidden answer key on purpose. It is a tool for us, never a model input.
 
@@ -230,15 +224,20 @@ The page shows the hidden answer key on purpose. It is a tool for us, never a mo
 
 ## Training and testing: split by patient
 
-**File:** `split_seeds` in [src/simulate.py](src/simulate.py)
+**File:** `split_seeds` in [src/simulator.py](src/simulator.py)
 
 We split by **simulated patient**, not by memory:
 - `split_seeds(50)` → patients 0–29 for training, 30–39 for checking during training, 40–49 for testing.
-- The model is tested on patients it has never seen. Every memory of a test patient is a test example.
+- Run every patient at every severity. The same seed at mild, medium and severe is the **same patient at a later stage**, so all of a patient's runs stay in one split.
+
+```python
+split = split_seeds(50)
+train = [sim.run(severity, seed) for seed in split["train"] for severity in SEVERITY]
+```
 
 **Why.** Splitting the memories of one patient would leave about 27 test memories, with only 5 to 7 hard to reach. One wrong guess would move the score by 15 points. This way is also closer to real life: you would never know the true state of any memory of a real patient. The model learns from simulated patients and is used on a new one.
 
-**Allowed overlap.** All patients share Calvin's healthy map. That is fine, because the healthy map is something you would have in real life. Damage, answers and labels are new for every patient.
+**Allowed overlap.** All patients share Calvin's healthy map. That is fine, because the healthy map is something you would have in real life. Damage, tries and labels are new for every patient.
 
 ---
 
@@ -248,26 +247,27 @@ We split by **simulated patient**, not by memory:
 python -m unittest discover tests
 ```
 
-32 tests, all passing:
 - [tests/test_terms.py](tests/test_terms.py) (by the team): the term-link rules.
-- [tests/test_simulate.py](tests/test_simulate.py) (new): each simulator rule on small hand-made maps.
-  - The same seed gives the same run.
-  - Seeds are the newest third.
-  - Erased memories are lost and their links break.
-  - A weak memory with a path to a healthy one is hard to reach; without one it is lost.
-  - Damage spreads one step only.
-  - The hint chain walks to the nearest accessible memory.
-  - Retold stories share one fate and use the age of their first telling.
-  - Answer counts follow the label.
-  - Train and test patients never overlap.
+- [tests/test_simulator.py](tests/test_simulator.py): each simulator rule on small hand-made maps.
+  - Newer memories get more damage; retold memories get less; damage leaks only to linked memories.
+  - Hard to reach needs a chain of working links to an accessible memory; an erased memory breaks the chain.
+  - Tellings of a story share age, damage and label (and do not when `shared_fate=False`).
+  - Term weights are spread by rank; no single link type reaches 1.
+  - Labels hit the severity targets on average, runs vary, and `calibrate_each_run` hits them exactly.
+  - The same seed gives the same run; another seed gives another run.
+  - Every link has a working or broken label that matches the broken links.
+  - The random control moves the damage; only memories with a question get tries; tries follow the label.
+  - Train, val and test patients never overlap; calibration seeds are never used for patients.
 
 ---
 
 ## Known limits right now
 
 - **Age means "when it was talked about", not "when it happened".** All memories come from 8 months of chats. A memory about Calvin's childhood that he mentions in session 29 counts as new, so the simulator may damage it early. That is backwards. Only a few memories are like this (about 2–3 for Calvin). How to handle them is still an open question.
-- **Random damage doesn't match the normal label mix yet** (38/30/32 vs 44/27/29). It needs its own settings before the two can be compared.
-- **Most hard-to-reach memories are one step from a healthy one (82%).** If a simple "count the links" method does as well as the graph model, we turn on longer spreading.
+- **Important memories are almost never lost** (0–5% when old). That fits the literature for old important memories, but makes them easy to guess.
+- **Only 6 newer important memories**, so the "newer important" numbers are noisy.
+- **Most hard-to-reach memories are one link from an accessible one** (mean chain length 1.03–1.20). If a simple "count the links" method does as well as the graph model, that is why.
+- **Only Calvin has reviewed important memories.** For other people, no memory gets extra toughness.
 - **The term links are not rated by hand yet.** If the ratings come back bad, the map changes, and the numbers above will too.
 
 ## Not built yet
@@ -277,6 +277,6 @@ python -m unittest discover tests
 | 1 | Save the healthy map as two tables and share them, so everyone has the exact same map | `src/adapter.py` |
 | 2 | Turn the tables into the format PyTorch Geometric needs | `src/load.py` |
 | 3 | Build what the model sees, with checks that nothing hidden leaks in | `src/features.py` |
-| 4 | Simple baselines: most common label, count links, features only, label propagation | `src/baselines.py` |
-| 5 | Graph models: GCN, R-GCN, link scorer | `src/models.py` |
-| 6 | Run everything and save scores | `src/run.py`, `results/` |
+| 4 | Simple baselines: most common label, count links, features only, label propagation, KNN | `src/baselines.py` |
+| 5 | Graph models: GCN, R-GCN, GAT / graph transformer, link scorer | `src/models.py` |
+| 6 | Run everything at leak 0.3 and 0.6, and save scores | `src/run.py`, `results/` |
