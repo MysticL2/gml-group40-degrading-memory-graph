@@ -10,6 +10,8 @@ informed by literature.
 - rule 4: recall without any cue first (free recall), then with a cue: a memory is hard to reach
   when a chain of working links leads to an accessible memory, otherwise lost
 
+Each run gives a label per memory (task 1) and a label per link, working or broken (task 2).
+
 You can configure the sim with the settings of the Simulator constructor. The values were picked by
 us, and the constructor's docstring gives a reason where we have one. The target label shares per
 severity are picked by us too. The overall damage level and the erase threshold are not set by hand.
@@ -30,6 +32,9 @@ from types import SimpleNamespace
 import numpy as np
 
 LABELS = ("accessible", "hard", "lost")
+
+# the label of each link, for task 2
+LINK_LABELS = ("working", "broken")
 
 # the calibration runs use seeds from here on, far from the seeds of real runs
 CALIBRATION_SEED = 1_000_000
@@ -226,7 +231,10 @@ class Simulator:
         """One damage run with the given severity (mild, medium or severe) and random seed.
 
         Returns an object with these attributes:
-            labels: label per memory (accessible, hard or lost)
+            labels: label per memory (accessible, hard or lost), for task 1
+            link_labels: label per link, "working" or "broken", for task 2. Each link is a pair
+                (smaller node, larger node). A link is broken when its strength fell below
+                cue_threshold or one of its memories is erased
             cue: for each hard memory, the neighbour whose link is the cue to try, the first step
                 of the shortest chain of working links to an accessible memory
             hops: for each hard memory, the number of links in that chain
@@ -276,6 +284,8 @@ class Simulator:
             damage=dict(zip(self.g.nodes, damage)),
             toughness=dict(zip(self.g.nodes, toughness)),
             labels=labels,
+            link_labels={tuple(sorted(link)): "broken" if link in broken else "working"
+                         for link in strength},
             cue=cue,
             hops={node: len(links) for node, links in chain.items()},
             strength=strength,

@@ -137,12 +137,22 @@ class TestCalibration(unittest.TestCase):
         for label, target in zip(("accessible", "hard", "lost"), (0.3, 0.3, 0.4)):
             self.assertAlmostEqual(got[label], target, delta=0.05, msg=label)
 
+    def test_every_link_gets_a_label_that_matches_the_broken_links(self):
+        run = Simulator(self.g).run("medium", seed=0)
+        self.assertEqual(set(run.link_labels), {tuple(sorted(link)) for link in self.g.edges})
+        broken = {tuple(sorted(link)) for link in run.broken}
+        for link, label in run.link_labels.items():
+            self.assertEqual(label, "broken" if link in broken else "working")
+        self.assertIn("working", run.link_labels.values())
+        self.assertIn("broken", run.link_labels.values())
+
     def test_same_seed_gives_the_same_run(self):
         sim = Simulator(self.g)
         first = sim.run("mild", seed=3)
         sim.run("severe", seed=4)
         self.assertEqual(first.labels, sim.run("mild", seed=3).labels)
         self.assertEqual(first.labels, Simulator(self.g).run("mild", seed=3).labels)
+        self.assertEqual(first.link_labels, sim.run("mild", seed=3).link_labels)
 
 
 if __name__ == "__main__":
