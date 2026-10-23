@@ -110,18 +110,39 @@ class TestLinkWeights(unittest.TestCase):
 
 
 class TestCalibration(unittest.TestCase):
-    def test_labels_hit_the_severity_shares(self):
+    def setUp(self):
         rng = np.random.default_rng(0)
-        g = nx.connected_watts_strogatz_graph(120, 6, 0.2, seed=0)
-        for node in g.nodes:
-            g.nodes[node].update(session=int(rng.integers(1, 30)), questions=["q"])
-        for node_a, node_b in g.edges:
-            g[node_a][node_b]["types"] = {"topic": float(rng.uniform(0.5, 1.0))}
-        sim = Simulator(g)
+        self.g = nx.connected_watts_strogatz_graph(120, 6, 0.2, seed=0)
+        for node in self.g.nodes:
+            self.g.nodes[node].update(session=int(rng.integers(1, 30)), questions=["q"])
+        for node_a, node_b in self.g.edges:
+            self.g[node_a][node_b]["types"] = {"topic": float(rng.uniform(0.5, 1.0))}
+
+    def test_labels_hit_the_severity_shares_on_average(self):
+        sim = Simulator(self.g)
         for severity, targets in [("medium", (0.5, 0.3, 0.2)), ("severe", (0.3, 0.3, 0.4))]:
-            got = sim.run(severity, seed=1).label_shares
+            runs = [sim.run(severity, seed).label_shares for seed in range(10)]
             for label, target in zip(("accessible", "hard", "lost"), targets):
-                self.assertAlmostEqual(got[label], target, delta=0.05, msg=f"{severity} {label}")
+                mean = np.mean([shares[label] for shares in runs])
+                self.assertAlmostEqual(mean, target, delta=0.05, msg=f"{severity} {label}")
+
+    def test_runs_of_one_severity_differ(self):
+        sim = Simulator(self.g)
+        accessible = {sim.run("medium", seed).label_shares["accessible"] for seed in range(10)}
+        self.assertGreater(len(accessible), 1)
+
+    def test_calibrate_each_run_hits_the_shares_exactly(self):
+        sim = Simulator(self.g, calibrate_each_run=True)
+        got = sim.run("severe", seed=1).label_shares
+        for label, target in zip(("accessible", "hard", "lost"), (0.3, 0.3, 0.4)):
+            self.assertAlmostEqual(got[label], target, delta=0.05, msg=label)
+
+    def test_same_seed_gives_the_same_run(self):
+        sim = Simulator(self.g)
+        first = sim.run("mild", seed=3)
+        sim.run("severe", seed=4)
+        self.assertEqual(first.labels, sim.run("mild", seed=3).labels)
+        self.assertEqual(first.labels, Simulator(self.g).run("mild", seed=3).labels)
 
 
 if __name__ == "__main__":

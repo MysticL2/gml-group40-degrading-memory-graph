@@ -58,11 +58,17 @@ def describe(g, run):
     }
 
 
-def column(numbers, cue_threshold):
-    """One column of the table, from the mean numbers of its runs. Returns {row: cell}."""
+def column(numbers, cue_threshold, runs=None):
+    """One column of the table, from the mean numbers of its runs, and the range of the label
+    shares over the runs when they are given. Returns {row: cell}."""
     shares = [round(100 * numbers[label]) for label in ("accessible", "hard", "lost")]
+    ranges = "-"
+    if runs is not None:
+        ranges = " / ".join(f"{100 * runs[label].min():.0f}-{100 * runs[label].max():.0f}"
+                            for label in ("accessible", "hard", "lost"))
     return {
         "accessible / hard / lost": " / ".join(map(str, shares)) + "%",
+        "lowest-highest over the runs (%)": ranges,
         "mean damage": f"{numbers['damage']:.2f}",
         "mean link strength": f"{numbers['strength']:.2f}",
         f"broken links (strength below {cue_threshold})": f"{numbers['broken']:.0%}",
@@ -100,7 +106,7 @@ if __name__ == "__main__":
     # the mean of the runs of each severity
     for severity in SEVERITY:
         runs = pd.DataFrame([describe(g, sim.run(severity, seed)) for seed in range(RUNS)])
-        columns[severity] = column(runs.mean(), sim.cue_threshold)
+        columns[severity] = column(runs.mean(), sim.cue_threshold, runs)
 
     print(f"Calvin, {len(g)} memories, {g.number_of_edges()} links, mean over {RUNS} runs per "
           "severity\n")

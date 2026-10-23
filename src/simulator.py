@@ -13,8 +13,8 @@ informed by literature.
 You can configure the sim with the settings of the Simulator constructor. The values were picked by
 us, and the constructor's docstring gives a reason where we have one. The target label shares per
 severity are picked by us too. The overall damage level and the erase threshold are not set by hand.
-calibrate() picks them so the labels hit the target shares of the chosen severity, which keeps runs
-comparable.
+calibrate() picks them once per severity, so the labels hit the target shares on average. Each run
+then varies around the targets, as real patients with the same severity differ.
 
 Usage example:
     sim = Simulator(add_importance(load_graph()), leak=0.6)
@@ -30,6 +30,9 @@ from types import SimpleNamespace
 import numpy as np
 
 LABELS = ("accessible", "hard", "lost")
+
+# the calibration runs use seeds from here on, far from the seeds of real runs
+CALIBRATION_SEED = 1_000_000
 
 # target share of accessible, hard and lost memories per severity
 SEVERITY = {
@@ -109,6 +112,9 @@ class Simulator:
             observed=0.2,
             tries=5,
             try_noise=0.05,
+            # Calibration
+            calibrate_each_run=False,
+            calibration_runs=20,
             # Random control
             shuffle_damage=False
         ):
@@ -156,6 +162,12 @@ class Simulator:
             is sharper. At 0.05 accessible memories come back freely in about 83% of tries, close
             to the 90% in our midterm plan. At 0.1 the tries were much noisier
 
+        Calibration, the damage level and erase threshold that give a severity's target shares:
+        calibrate_each_run: when False, they are picked once per severity so the targets are hit
+            on average, and runs vary around them, as real patients do. When True, every run hits
+            the targets exactly, so every run has the same label shares, which a model could learn
+        calibration_runs: how many runs the targets are averaged over
+
         shuffle_damage: this is for the random control, it shuffles the final damage across
             memories before the cue test, to check if realistic damage is easier by construction
         """
@@ -176,7 +188,12 @@ class Simulator:
         self.observed = observed
         self.tries = tries
         self.try_noise = try_noise
+        self.calibrate_each_run = calibrate_each_run
+        self.calibration_runs = calibration_runs
         self.shuffle_damage = shuffle_damage
+
+        # the level and erase threshold of each severity, picked the first time it is run
+        self.setups = {}
 
         # store the graph, its link weights and a random generator (run() reseeds it)
         self.g = g
@@ -224,17 +241,22 @@ class Simulator:
             label_shares: share of memories with each label
             severity, level, erase_threshold: how this run was set up
         """
+        # rule 2
+        toughness = self.resistance()
+
+        # the level and erase threshold of this severity, picked once (this reseeds the generator)
+        if not self.calibrate_each_run:
+            level, erase_threshold = self.severity_setup(severity, toughness)
+
         # reseed
         self.rng = np.random.default_rng(seed)
 
         # rule 1
         seed_damage = self.newest_first()
 
-        # rule 2
-        toughness = self.resistance()
-
-        # calibrate the level and erase threshold so the labels hit the target shares of the chosen severity
-        level, erase_threshold = self.calibrate(seed_damage, toughness, SEVERITY[severity])
+        # or pick them for this run, so it hits the targets exactly
+        if self.calibrate_each_run:
+            level, erase_threshold = self.calibrate([seed_damage], toughness, SEVERITY[severity])
 
         # rule 3, optionally shuffle the damage for the random control
         damage = self.spread(seed_damage, toughness, level)
@@ -514,10 +536,11 @@ class Simulator:
                     tries[node].append("no_recall")
         return observed, tries
 
-    def calibrate(self, seed_damage, toughness, targets):
-        """Picks the damage level so the accessible share hits its target, then the erase threshold
-        so the lost share does. Erasing never touches accessible memories, so the second search
-        keeps the accessible share. Returns (level, erase_threshold)."""
+    def calibrate(self, seed_damages, toughness, targets):
+        """Picks the damage level so the mean accessible share over the given seed damages hits its
+        target, then the erase threshold so the mean lost share does. Erasing never touches
+        accessible memories, so the second search keeps the accessible share. Returns
+        (level, erase_threshold)."""
         accessible, _, lost = targets
         # each search halves its range this many times, which narrows it down to about 1e-11
         steps = 40
@@ -529,25 +552,42 @@ class Simulator:
         # threshold stays above that
         lowest_erase = 1 - self.free_recall_threshold
 
+        # the mean share of a label over the seed damages, at a damage level and erase threshold
+        def mean_share(label, level, erase_threshold):
+            shares = []
+            for seed_damage in seed_damages:
+                damage = self.spread(seed_damage, toughness, level)
+                shares.append(label_shares(self.cue_test(damage, erase_threshold)[0])[label])
+            return np.mean(shares)
+
         # search for the damage level that hits the accessible share, with nothing erased
         low, high = 0.0, max_level
         for _ in range(steps):
             level = (low + high) / 2
-            damage = self.spread(seed_damage, toughness, level)
-            labels = self.cue_test(damage, nothing_erased)[0]
-            if label_shares(labels)["accessible"] > accessible:
+            if mean_share("accessible", level, nothing_erased) > accessible:
                 low = level
             else:
                 high = level
 
-        # search for the erase threshold that hits the lost share, at the damage of that level
-        damage = self.spread(seed_damage, toughness, level)
+        # search for the erase threshold that hits the lost share, at that level
         low, high = lowest_erase, nothing_erased
         for _ in range(steps):
             erase_threshold = (low + high) / 2
-            labels = self.cue_test(damage, erase_threshold)[0]
-            if label_shares(labels)["lost"] > lost:
+            if mean_share("lost", level, erase_threshold) > lost:
                 low = erase_threshold
             else:
                 high = erase_threshold
         return level, erase_threshold
+
+    def severity_setup(self, severity, toughness):
+        """The damage level and erase threshold of a severity, as (level, erase_threshold), picked
+        once so the label shares hit the targets on average over calibration_runs runs, and then
+        kept for every run of that severity. The calibration runs use their own seeds, so they never
+        match a real run."""
+        if severity not in self.setups:
+            seed_damages = []
+            for index in range(self.calibration_runs):
+                self.rng = np.random.default_rng(CALIBRATION_SEED + index)
+                seed_damages.append(self.newest_first())
+            self.setups[severity] = self.calibrate(seed_damages, toughness, SEVERITY[severity])
+        return self.setups[severity]
