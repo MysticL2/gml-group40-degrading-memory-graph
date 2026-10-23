@@ -23,6 +23,8 @@ SETTINGS = [
     {"recency_floor": 0.1, "t_retold": 0.1},
     {"recency_floor": 0.3, "t_retold": 0.3},
     {"recency_floor": 0.5, "t_retold": 0.3},
+    # more spreading along links (Branch 2: the GCN only beat the baselines at leak 0.6)
+    {"recency_floor": 0.1, "t_retold": 0.3, "leak": 0.6},
 ]
 
 g = add_importance(load_graph())

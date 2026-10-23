@@ -58,6 +58,8 @@ def add_importance(g):
     episode: id of the memory's episode, or None when it is not important
     role: "central" or "retelling", or None
     retold: True when its episode is retold
+    mentions: in how many sessions its episode is told, 1 when it is not important. A carer knows
+        which stories a person keeps repeating, so the model may see this (from Branch 1's retold.py)
     significance: the highest qwen3 score (1 to 5) in its episode when the episode is significant,
         otherwise 1, so only reviewed memories get toughness from significance
     """
@@ -70,7 +72,7 @@ def add_importance(g):
 
     # every memory starts as not important
     for node in g.nodes:
-        g.nodes[node].update(episode=None, role=None, retold=False, significance=1)
+        g.nodes[node].update(episode=None, role=None, retold=False, mentions=1, significance=1)
 
     # the memories of each episode share its values
     for episode in episodes:
@@ -81,6 +83,7 @@ def add_importance(g):
             significance = max(scores[str(node)]["score"] for node in members)
         for memory in episode["memories"]:
             g.nodes[memory["id"]].update(episode=episode["episode"], role=memory["role"], retold=retold,
+                                         mentions=len(set(episode["sessions"])),
                                          significance=significance)
     return g
 

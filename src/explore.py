@@ -46,7 +46,7 @@ except FileNotFoundError:
     # only people with reviewed important memories have these files, everyone else has none
     print(f"No reviewed important memories for {name}, so no memory gets extra toughness")
     for i in g:
-        g.nodes[i].update(episode=None, role=None, retold=False, significance=1)
+        g.nodes[i].update(episode=None, role=None, retold=False, mentions=1, significance=1)
 pos = nx.spring_layout(g, seed=0, k=0.35)  # the same layout as one_person.py, so it matches the pictures
 SESSIONS = max(g.nodes[i]["session"] for i in g)
 
@@ -184,7 +184,8 @@ def node_details(i, view, run):
         story = "not an important memory"
     else:
         why_important = "retold" if node["retold"] else "significant"
-        story = f"important episode {node['episode']} ({why_important}), {node['role']}"
+        story = (f"important episode {node['episode']} ({why_important}), {node['role']}, "
+                 f"told in {node['mentions']} session{'s' if node['mentions'] > 1 else ''}")
     parts = [html.H3(f"Memory {i} · session {node['session']}"),
              html.P(f"“{node['text']}”", className="quote"),
              html.Table([html.Tr([html.Td("Type"), html.Td(node["label"] or "-")]),
