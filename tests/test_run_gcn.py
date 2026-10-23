@@ -19,7 +19,7 @@ from run_gcn import (
 )
 
 
-def test_graph(seed):
+def make_test_graph(seed):
     return Data(
         x=torch.tensor(
             [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]], dtype=torch.float32
@@ -44,7 +44,9 @@ class RunGCNTests(unittest.TestCase):
         self.assertEqual(resolve_device("cpu"), "cpu")
 
     def test_seed_extraction(self):
-        self.assertEqual(graph_seeds([test_graph(40), test_graph(41)]), [40, 41])
+        self.assertEqual(
+            graph_seeds([make_test_graph(40), make_test_graph(41)]), [40, 41]
+        )
 
     def test_score_summary(self):
         report = summarise_scores([0.2, 0.4, 0.6])
@@ -54,7 +56,7 @@ class RunGCNTests(unittest.TestCase):
 
     def test_test_evaluation_reports_each_run(self):
         torch.manual_seed(0)
-        graphs = [test_graph(40), test_graph(41)]
+        graphs = [make_test_graph(40), make_test_graph(41)]
         model = MemoryGCN(input_dim=2, hidden_dim=4, dropout=0.0)
         criterion = torch.nn.CrossEntropyLoss()
 
