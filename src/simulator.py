@@ -38,27 +38,39 @@ SEVERITY = {
 
 
 def add_importance(g):
-    """Adds Vedant's retold groups and qwen3 significance scores to the memories.
+    """Adds the hand-reviewed important memories (analysis/important_episodes.py) to the memories.
 
-    retold: True when the memory belongs to a group that was told in at least 3 sessions
-    significance: 1 to 5
+    An episode is one event or theme, however many facts tell it. It is important because it is
+    retold (told in 3+ sessions), significant (qwen3 score 4+), or both. Every telling of an episode
+    is the same memory, so all of them get the same values.
+
+    episode: id of the memory's episode, or None when it is not important
+    role: "central" or "retelling", or None
+    retold: True when its episode is retold
+    significance: the highest qwen3 score (1 to 5) in its episode when the episode is significant,
+        otherwise 1, so only reviewed memories get toughness from significance
     """
-    # files with this person's retold groups and significance scores
+    # this person's reviewed episodes and qwen3 scores
     name = f"{g.graph['conv']}_{g.graph['speaker']}"
-    repeats = os.path.join("outputs", "important_memories", f"{name}_repeats.json")
-    scores = os.path.join("outputs", "significance_qwen3", f"{name}.json")
+    with open(os.path.join("outputs", "important_memories", f"{name}_episodes.json"), encoding="utf-8") as f:
+        episodes = json.load(f)["episodes"]
+    with open(os.path.join("outputs", "significance_qwen3", f"{name}.json"), encoding="utf-8") as f:
+        scores = json.load(f)
 
-    # read the retold memories and the significance scores
-    retold = set()
-    for group in json.load(open(repeats))["groups"]:
-        if group["important"]:
-            retold.update(entry["id"] for entry in group["memories"])
-    significance = json.load(open(scores))
-
-    # store both on every memory
+    # every memory starts as not important
     for node in g.nodes:
-        g.nodes[node]["retold"] = node in retold
-        g.nodes[node]["significance"] = significance[str(node)]["score"]
+        g.nodes[node].update(episode=None, role=None, retold=False, significance=1)
+
+    # the memories of each episode share its values
+    for episode in episodes:
+        members = [memory["id"] for memory in episode["memories"]]
+        retold = episode["why"] in ("retold", "both")
+        significance = 1
+        if episode["why"] in ("significant", "both"):
+            significance = max(scores[str(node)]["score"] for node in members)
+        for memory in episode["memories"]:
+            g.nodes[memory["id"]].update(episode=episode["episode"], role=memory["role"], retold=retold,
+                                         significance=significance)
     return g
 
 
@@ -83,6 +95,7 @@ class Simulator:
             t_emotional=0.0,
             t_max=0.9,
             # Rule 3
+            max_cue=0.9,
             rounds=5,
             leak=0.3,
             # Rule 4
@@ -97,7 +110,10 @@ class Simulator:
         ):
         """
         Rule 1, memories from later sessions start with more damage (Ribot, Stramba-Badiale et al.):
-        recency_floor: damage in the first session, above 0 so old memories can get damage too
+        recency_floor: damage in the first session, above 0 so old memories can get damage too.
+            At 0.1 old normal memories are lost less than newer important ones (6% vs 9% at
+            severe), so age matters more than importance. At 0.3 and 0.5 that order flipped.
+            See analysis/compare_floor.py
         seed_noise: how much the starting damage differs between runs. At 0.5 two runs agree on
             about 70% of labels, at 0.2 it was 86% and runs were too alike
 
@@ -114,6 +130,8 @@ class Simulator:
         t_max: highest toughness, below 1 so no memory is immune
 
         Rule 3, damage leaks to linked memories (Raj et al.):
+        max_cue: highest chance one link type brings up the other memory, below 1 so no single
+            type makes a link certain. Our own choice, so only links with several types get near 1
         rounds: how many rounds the damage leaks
         leak: share of the neighbours' damage a memory takes on each round
 
@@ -139,6 +157,7 @@ class Simulator:
         self.t_musical = t_musical
         self.t_emotional = t_emotional
         self.t_max = t_max
+        self.max_cue = max_cue
         self.rounds = rounds
         self.leak = leak
         self.free_recall_threshold = free_recall_threshold
@@ -222,25 +241,26 @@ class Simulator:
     def combine_link_types(self):
         """One weight per link from 0.5 to 1, for how strongly the two memories are associated.
 
-        Each type's value is the chance that one memory brings up the other through that type. The
-        weight is the chance that at least one type does, taking the types as independent. Term
-        weights are scaled to 0.5 to 1 first, so each healthy link is a cue.
+        Each type's value is the chance that one memory brings up the other through that type,
+        capped at max_cue so no single type is certain. The weight is the chance that at least one
+        type does, taking the types as independent. Term weights are scaled to 0.5 to max_cue
+        first, so each healthy link is a cue.
         """
         # every link as (node_a, node_b, types), with types like {"topic": 0.63, "term": 3.5}
         edges = self.g.edges(data="types")
 
-        # scale the term weights to 0.5 to 1, like topic similarity
+        # scale the term weights to 0.5 to max_cue, like topic similarity
         terms = [types["term"] for _, _, types in edges if "term" in types]
         low, high = min(terms, default=0.0), max(terms, default=1.0)
-        scale_term = lambda value: 0.5 + 0.5 * (value - low) / max(high - low, 1e-9)
+        scale_term = lambda value: 0.5 + (self.max_cue - 0.5) * (value - low) / max(high - low, 1e-9)
 
         # combine the types into the chance that at least one brings up the other memory
         weights = {}
         for node_a, node_b, types in edges:
-            # the chance that one memory brings up the other through each type
-            chances = dict(types)
+            # the chance that one memory brings up the other through each type, capped at max_cue
+            chances = {kind: min(chance, self.max_cue) for kind, chance in types.items()}
             if "term" in chances:
-                chances["term"] = scale_term(chances["term"])
+                chances["term"] = scale_term(types["term"])
 
             # the chance that no type brings it up, the weight is 1 minus that
             none_brings_up = math.prod(1 - chance for chance in chances.values())
