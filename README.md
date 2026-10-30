@@ -2,6 +2,8 @@
 
 Telling lost memories from hard-to-reach ones in a degrading memory graph.
 
+**What is built and how it works:** [IMPLEMENTATION.md](IMPLEMENTATION.md) (memory map, damage simulator, memory classifier and its results). Decisions, walkthroughs and reviews are in [docs/](docs/).
+
 ## Setup (do once)
 ```bash
 # 1. clone the repo
@@ -37,7 +39,7 @@ python download_data.py
     - A link is made when two memories share a named entity, or 2 or more terms. Sharing only one concept is enough only if the two memories are also similar in meaning (topic similarity of at least 0.4). Otherwise most term links come from one ordinary word and many are weak.
     - Each link stores the shared terms, a kind (entity, concept or both) and a weight: the sum of log(N / number of memories with the term) over the shared terms, where N is the person's number of memories [Spärck Jones, 1972].
 
-    Why these rules and settings, and what we tried before: see [DECISIONS.md](DECISIONS.md).
+    Why these rules and settings, and what we tried before: see [docs/DECISIONS.md](docs/DECISIONS.md).
   - **topic:** similar in meaning, measured with sentence embeddings [Reimers & Gurevych, 2019]. In memory, concepts related in meaning are connected, and thinking of one spreads activation to its neighbours, more strongly the closer they are [Collins & Loftus, 1975]. Each link therefore stores how similar the two memories are. Each memory is linked to its 3 most similar memories if they score at least 0.5. A memory with no link of any type stays in the graph on its own.
 
   So conversation links stay inside one chat, and topic and term links connect different chats. A pair of memories can be linked in more than one way, and the graph keeps every type on that link.
@@ -46,7 +48,7 @@ python download_data.py
 
     **Why:** an LLM can give slightly different labels on another computer, and everyone must use the same labels.
 
-- **Which person:** we use **Calvin** (conv-50). His memories are spread most evenly over the 4 route labels, so every route has memories to test. See [DECISIONS.md](DECISIONS.md).
+- **Which person:** we use **Calvin** (conv-50). His memories are spread most evenly over the 4 route labels, so every route has memories to test. See [docs/DECISIONS.md](docs/DECISIONS.md).
 
 - **Important episodes:** some memories matter more to a person than others. We find them in two ways:
   - **retold:** the person tells the same memory again in different sessions. Two memories are the same when their topic similarity is at least 0.7 and they come from different sessions (one remark is often split into several facts within one session, which is not a retelling). A memory told in 3 or more sessions is important. In memory, what is rehearsed is kept better.
@@ -107,7 +109,7 @@ Both rebuild all 20 graphs (about a minute each) and write to `outputs/term_repo
 
 **5. Rate the term links**
 
-`outputs/term_report/review_links.csv` has 90 term links to rate by hand. It is committed and the scripts never overwrite it. The rating scale is in [DECISIONS.md](DECISIONS.md).
+`outputs/term_report/review_links.csv` has 90 term links to rate by hand. It is committed and the scripts never overwrite it. The rating scale is in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 **6. Make labels for a new person**
 
@@ -129,22 +131,34 @@ The first run of `important_episodes.py` makes `outputs/important_memories/<conv
 - `important_memories/<conv>_<person>_episodes.json`: the episodes, their memories and why each is important
 - `figures/<conv>_<person>_episodes.png`: one colour per episode, its central memory large and numbered
 
-**8. Train and evaluate the GCN**
+**8. Freeze the graph**
+
+Done for Calvin, and committed in `outputs/frozen/conv-50_Calvin/` (`nodes.csv`, `edges.csv`, `embeddings.npy`). The models load this frozen graph, so everyone uses exactly the same map, even though spaCy and Sentence-BERT can differ slightly between machines. Freeze again only when the graph rules or the important episodes change:
+```bash
+python src/adapter.py                    # Calvin
+python src/adapter.py Melanie conv-26    # someone else (no memory marked important)
+```
+In code: `from adapter import load_frozen; g = load_frozen("Calvin", "conv-50")` gives the same graph as `add_importance(load_graph("Calvin"))`.
+
+**9. Train and evaluate the GCN**
 
 The command creates 50 simulated patients, runs each at mild, medium and severe damage, and keeps
 all three versions of a patient in the same train/validation/test split. It trains with weighted
 cross-entropy, selects the checkpoint by validation macro-F1 on unobserved memories, and evaluates
-the selected model once on the held-out test patients.
+the selected model once on the held-out test patients. It repeats all of this for 5 seed blocks
+(patients 0-49, 1000-1049, ..., 4000-4049) and prints mean ± std over the blocks, for unobserved,
+observed and all memories, per severity, and the confusion matrix. The same seed gives the same
+result.
 
 ```bash
-python src/run_gcn.py
+python src/run_gcn.py                   # leak 0.3 (the default), about 1 minute
+python src/run_gcn.py --leak 0.6        # damage spreads more strongly
+python src/run_gcn.py --random-damage   # the random-damage control
+python src/run_gcn.py --model sage      # GraphSAGE layers: a memory's own tries kept apart from its neighbours'
 ```
 
-Results are written to `outputs/gcn/default/`. Run the shuffled-damage control separately:
-
-```bash
-python src/run_gcn.py --random-damage --output-dir outputs/gcn/random
-```
+Each run appends one row per block to `results/task_a.csv` (commit this file). Checkpoints and
+full metrics go to `outputs/gcn/<damage>_leak<leak>/block<seed>/` (not committed).
 
 ## Code overview
 | File | What it does |
@@ -158,6 +172,7 @@ python src/run_gcn.py --random-damage --output-dir outputs/gcn/random
 | `src/one_person.py` | Runs everything for one person, saves the graph and two pictures |
 | `src/simulator.py` | Damages a person's graph with four rules, gives each memory and link its label, makes the recall tries the model sees, and splits patients into train / val / test. How it works: [IMPLEMENTATION.md](IMPLEMENTATION.md) |
 | `src/explore.py` | A web page to look at the graph and the simulator (zoom, click, change patient and severity) |
+| `src/adapter.py` | Freezes a person's graph to `nodes.csv`, `edges.csv` and `embeddings.npy`, and loads it back (`load_frozen`) |
 | `src/gcn_data.py` | Converts simulator runs into PyTorch Geometric graphs and creates patient-level splits |
 | `src/gcn_model.py` | Two-layer GCN that predicts accessible, hard-to-reach or lost for each memory |
 | `src/gcn_train.py` | Weighted training, validation, early stopping and checkpointing |
@@ -165,6 +180,7 @@ python src/run_gcn.py --random-damage --output-dir outputs/gcn/random
 | `src/run_gcn.py` | Runs the complete GCN training and held-out evaluation pipeline |
 | `tests/test_terms.py` | Tests for the term links |
 | `tests/test_simulator.py` | Tests for the simulator |
+| `tests/test_adapter.py` | Tests that a frozen graph loads back identical, in the same order |
 | `analysis/term_report.py` | Numbers about the term links for all 20 people. Changes nothing in the graph |
 | `analysis/term_options.py` | Compares the link rules we tried, for one person. Changes nothing in the graph |
 | `analysis/label_spread.py` | How evenly each person's memories are spread over the 4 route labels |
@@ -174,7 +190,10 @@ python src/run_gcn.py --random-damage --output-dir outputs/gcn/random
 | `analysis/damage_pictures.py` | Pictures of Calvin's graph when healthy and after each severity of damage. Changes nothing in the graph |
 | `analysis/damage_stats.py` | Prints what the simulator does to Calvin's graph as a table. Changes nothing in the graph |
 | `analysis/compare_settings.py` | Checks that simulator settings keep the order from the literature (old important < old normal < newer important < newer normal memories lost) |
-| `DECISIONS.md` | What we decided and what is still open |
+| `IMPLEMENTATION.md` | What is built so far and how it works, with the latest results |
+| `docs/DECISIONS.md` | What we decided and what is still open |
+| `docs/CODE_WALKTHROUGH.md` | Every data and simulator file, function by function (26 Oct) |
+| `docs/MODEL_WALKTHROUGH.md`, `docs/MODEL_REVIEW.md` | The model review of 30 Oct and its walkthrough (before the fixes) |
 
 ## Troubleshooting
 - **Warnings about symlinks or `HF_TOKEN`** (Windows): harmless, ignore them.
@@ -185,7 +204,7 @@ python src/run_gcn.py --random-damage --output-dir outputs/gcn/random
 - All data is synthetic (conversations and facts were made by LLMs).
 - The link settings in `src/config.py` were picked by looking at the results, not tested. Other values would give a different graph. Ideally we should tune them.
 - Some memories have no links. This is fine: the model still sees their text and answers.
-- Most term links come from ordinary nouns, not names, and we have not checked by hand whether they are good. This and the other open questions are in [DECISIONS.md](DECISIONS.md).
+- Most term links come from ordinary nouns, not names, and we have not checked by hand whether they are good. This and the other open questions are in [docs/DECISIONS.md](docs/DECISIONS.md).
 - Labels are not hand checked yet. Emotional vs. verbal is the least reliable.
 - Music is rare for most people (0 to 6 musical memories). Four people have many: Calvin 52, Jon 45, Dave 25, Gina 24. For Calvin, 49 of the 52 come from the word check, not the LLM.
 - Even for Calvin, emotional (11) and sensory (8) memories are few.

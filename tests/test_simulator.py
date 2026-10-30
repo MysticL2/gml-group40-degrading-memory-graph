@@ -196,6 +196,63 @@ class TestRunsAndTries(unittest.TestCase):
         self.assertGreater(share("lost", "no_recall"), 0.95)
         self.assertGreater(share("hard", "cued_recall"), share("lost", "cued_recall"))
 
+    def test_the_hint_changes_only_the_tries(self):
+        healthy = self.sim.run("medium", 0)
+        best = Simulator(self.g, hint="best").run("medium", 0)
+        self.assertEqual(healthy.labels, best.labels)
+        self.assertEqual(healthy.observed, best.observed)
+        self.assertNotEqual(healthy.tries, best.tries)
+
+    def test_an_unknown_hint_is_refused(self):
+        with self.assertRaises(ValueError):
+            Simulator(self.g, hint="oracle")
+
+
+class TestCarerHint(unittest.TestCase):
+    def setUp(self):
+        # memory 0 is strongly linked to 1 (two types, weight 0.99) and weakly to 2 (0.6), and 3 hangs
+        # off 1 (0.9)
+        self.g = graph([1, 1, 1, 1])
+        self.g.add_edge(0, 1, types={"conversation": 1.0, "topic": 0.9})
+        self.g.add_edge(0, 2, types={"topic": 0.6})
+        self.g.add_edge(1, 3, types={"topic": 0.9})
+        self.sim = Simulator(self.g, cue_threshold=0.1)
+
+    def carer_cue(self, damage, node):
+        """The labels and cues of one damage, and the chance that the carer's hint brings node back."""
+        labels, cue, chain, strength, _ = self.sim.cue_test(np.array(damage), 0.9)
+        return labels, cue, self.sim.carer_cue(node, dict(enumerate(damage)), strength, chain, cue, 0.9)
+
+    def test_the_hint_is_the_strongest_healthy_link(self):
+        self.assertEqual(self.sim.hint_of, {0: 1, 1: 0, 2: 0, 3: 1})
+
+    def test_the_hint_skips_tellings_of_the_same_story(self):
+        # 0 and 1 tell the same story, so 0's hint is 2, even though its link to 1 is stronger
+        g = graph([1, 1, 1], episode={0: 5, 1: 5})
+        g.add_edge(0, 1, types={"conversation": 1.0})
+        g.add_edge(0, 2, types={"topic": 0.6})
+        self.assertEqual(Simulator(g).hint_of[0], 2)
+
+    def test_an_accessible_hint_with_a_working_link_brings_it_back(self):
+        labels, _, chance = self.carer_cue([0.5, 0.0, 0.5, 0.5], 0)
+        self.assertEqual(labels[0], "hard")
+        self.assertGreater(chance, 0.99)
+
+    def test_a_lost_hint_does_not_help_even_when_another_cue_works(self):
+        # 1 is erased, so the hidden best chain of 0 goes through 2, but the carer still picks 1
+        labels, cue, chance = self.carer_cue([0.5, 0.95, 0.0, 0.0], 0)
+        self.assertEqual((labels[0], cue[0]), ("hard", 2))
+        self.assertEqual(chance, 0.0)
+
+    def test_a_hard_hint_helps_only_through_its_own_chain(self):
+        # 2 is accessible, and 0, 1 and 3 are hard in a line 2 - 0 - 1 - 3
+        labels, cue, chance_3 = self.carer_cue([0.5, 0.5, 0.0, 0.5], 3)
+        self.assertEqual(cue, {0: 2, 1: 0, 3: 1})
+        self.assertGreater(chance_3, 0.5)
+        # 0's hint is 1, whose chain runs back through 0 itself, so it cannot help 0
+        _, _, chance_0 = self.carer_cue([0.5, 0.5, 0.0, 0.5], 0)
+        self.assertEqual(chance_0, 0.0)
+
 
 class TestSplit(unittest.TestCase):
     def test_patients_are_split_without_overlap(self):

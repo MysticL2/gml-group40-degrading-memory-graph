@@ -1,4 +1,4 @@
-"""Tests for the two-layer memory GCN."""
+"""Tests for the two-layer memory networks (GCN and GraphSAGE)."""
 
 import os
 import sys
@@ -8,10 +8,12 @@ import torch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from gcn_data import NUM_NODE_FEATURES
-from gcn_model import MemoryGCN
+from gcn_model import MemoryGCN, MemorySAGE
 
 
 class MemoryGCNTests(unittest.TestCase):
+    model_class = MemoryGCN
+
     def setUp(self):
         torch.manual_seed(0)
         self.x = torch.randn(4, NUM_NODE_FEATURES)
@@ -20,7 +22,7 @@ class MemoryGCNTests(unittest.TestCase):
             dtype=torch.long,
         )
         self.labels = torch.tensor([0, 1, 2, 0], dtype=torch.long)
-        self.model = MemoryGCN(hidden_dim=16, dropout=0.25)
+        self.model = self.model_class(hidden_dim=16, dropout=0.25)
 
     def test_output_shape(self):
         logits = self.model(self.x, self.edge_index)
@@ -62,9 +64,21 @@ class MemoryGCNTests(unittest.TestCase):
 
     def test_invalid_configuration_is_rejected(self):
         with self.assertRaises(ValueError):
-            MemoryGCN(hidden_dim=0)
+            self.model_class(hidden_dim=0)
         with self.assertRaises(ValueError):
-            MemoryGCN(dropout=1.0)
+            self.model_class(dropout=1.0)
+
+
+class MemorySAGETests(MemoryGCNTests):
+    """Every test above, run on the GraphSAGE version."""
+
+    model_class = MemorySAGE
+
+    def test_own_features_have_their_own_weight(self):
+        # SAGEConv keeps the memory itself (lin_r) apart from the mean of its neighbours (lin_l)
+        for conv in (self.model.conv1, self.model.conv2):
+            self.assertTrue(conv.root_weight)
+            self.assertIsNot(conv.lin_r, conv.lin_l)
 
 
 if __name__ == "__main__":

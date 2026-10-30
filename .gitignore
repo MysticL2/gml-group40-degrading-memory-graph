@@ -233,3 +233,13 @@ __marimo__/
 .streamlit/secrets.toml
 
 gml/
+
+# GCN checkpoints and per-run metrics (results/task_a.csv is the summary to commit)
+outputs/gcn/
+
+
+#CLAUDE
+CLAUDE.md
+
+#extra docs
+docs/

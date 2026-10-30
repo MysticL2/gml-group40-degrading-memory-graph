@@ -1,15 +1,21 @@
-"""Two-layer GCN for classifying each memory's accessibility state."""
+"""Two-layer graph networks for classifying each memory's accessibility state."""
 
 import torch
 import torch.nn.functional as F
 from torch import nn
-from torch_geometric.nn import GCNConv
+from torch_geometric.nn import GCNConv, SAGEConv
 
 from gcn_data import NUM_NODE_FEATURES
 
 
 class MemoryGCN(nn.Module):
-    """Predict accessible, hard-to-reach, or lost for every memory node."""
+    """Predict accessible, hard-to-reach, or lost for every memory node.
+
+    Each GCN layer averages a memory with its neighbours before one shared linear map, so a
+    memory's own features (such as its recall tries) are one part of that average.
+    """
+
+    layer = GCNConv
 
     def __init__(
         self,
@@ -24,8 +30,8 @@ class MemoryGCN(nn.Module):
         if not 0 <= dropout < 1:
             raise ValueError("dropout must be in the range [0, 1)")
 
-        self.conv1 = GCNConv(input_dim, hidden_dim)
-        self.conv2 = GCNConv(hidden_dim, num_classes)
+        self.conv1 = self.layer(input_dim, hidden_dim)
+        self.conv2 = self.layer(hidden_dim, num_classes)
         self.dropout = dropout
 
     def forward(self, x, edge_index):
@@ -43,3 +49,14 @@ class MemoryGCN(nn.Module):
         probabilities = F.softmax(self(x, edge_index), dim=-1)
         self.train(was_training)
         return probabilities
+
+
+class MemorySAGE(MemoryGCN):
+    """The same network with GraphSAGE layers (Hamilton et al., 2017).
+
+    Each layer keeps a memory's own features and the mean of its neighbours apart, with a
+    separate weight for each, so the model can trust a memory's own recall tries when it has
+    them and lean on its neighbours when it does not.
+    """
+
+    layer = SAGEConv

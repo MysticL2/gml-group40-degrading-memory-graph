@@ -1,25 +1,26 @@
 # What is built so far
 
-This file explains, in plain words, what the code does right now and where each part lives. How the graph was designed and why is in [README.md](README.md) and [DECISIONS.md](DECISIONS.md).
+This file explains, in plain words, what the code does right now and where each part lives: the memory map, the damage simulator and the models. How the graph was designed and why is in [README.md](README.md) and [docs/DECISIONS.md](docs/DECISIONS.md). Longer walkthroughs and the model review are in [docs/](docs/).
 
-Last updated: 23 October 2026 (the two simulator branches merged into one).
+Last updated: 30 October 2026 (frozen map, realistic carer hint, memory classifier: GCN and GraphSAGE).
 
 ---
 
 ## The big picture
 
-The project has five stations. The first two are built.
+The project has five stations. All five are built for task 1 (one label per memory). Task 2 (which links still work) has its labels in the simulator but no model yet.
 
 ```
  [1] Healthy memory map  →  [2] Damage simulator  →  [3] Model inputs  →  [4] Models  →  [5] Scores
-      BUILT                     BUILT (merged)           not built           not built      not built
+      BUILT, frozen             BUILT                    BUILT               BUILT: task 1   BUILT: task 1
+                                                                             (GCN, GraphSAGE)
 ```
 
 1. **Healthy memory map.** Turn one person's conversations into a network: memories are dots, links connect related memories.
 2. **Damage simulator.** Pretend the person has dementia. Damage the map and write down, for every memory, whether it is *accessible*, *hard to reach* or *lost*. This is the hidden answer key.
 3. **Model inputs.** What a carer could know: the healthy map, plus a few answers to questions.
-4. **Models.** Simple baselines first, then graph models (GCN, R-GCN).
-5. **Scores.** Compare the model's guesses with the answer key.
+4. **Models.** Graph models that guess each memory's label (GCN, GraphSAGE). Baselines, R-GCN and the link model come next.
+5. **Scores.** Compare the model's guesses with the answer key, on patients the model never saw.
 
 We work on **one person: Calvin** (conversation 50 in LoCoMo, 136 memories).
 
@@ -47,6 +48,7 @@ Both maps are used, in different jobs. The **healthy** map is the model's input.
 | Memory types | Each memory is verbal, emotional, sensory or musical (labelled once by an LLM, saved, never redone) | [src/label_types.py](src/label_types.py), saved in `outputs/labels_qwen3/` |
 | Important memories | Memories retold often, or big life events | [analysis/](analysis/), saved in `outputs/important_memories/` |
 | One call for everything | `load_graph("Calvin")` gives the whole map | [src/load_graph.py](src/load_graph.py) |
+| Freeze it | Save the map once to files and load it back, so everyone uses the exact same map | [src/adapter.py](src/adapter.py), saved in `outputs/frozen/` |
 
 **Calvin's map, checked on 19 October 2026:**
 - 136 memories from 30 sessions (March to November 2023)
@@ -81,6 +83,24 @@ All tellings of one episode get the same values. **Calvin:** 29 important memori
 
 ---
 
+## Station 1c: the frozen map
+
+**File:** [src/adapter.py](src/adapter.py)
+**Tests:** [tests/test_adapter.py](tests/test_adapter.py)
+
+**The problem.** Building the map runs spaCy and Sentence-BERT, which takes about 30 seconds and can give slightly different results on different machines or library versions. Then two teammates could train on two slightly different maps.
+
+**What the code does.** `python src/adapter.py` builds Calvin's map once (with the important memories) and saves it to `outputs/frozen/conv-50_Calvin/`:
+- `nodes.csv`: one row per memory (its text, session, type, episode, mentions, whether it has a question, …);
+- `edges.csv`: one row per link, with its types and their weights;
+- `embeddings.npy`: the 384 numbers of each memory's text.
+
+`load_frozen("Calvin", "conv-50")` reads them back in under a second, with no spaCy or Sentence-BERT. It gives exactly the same graph as `add_importance(load_graph("Calvin"))`, down to the order of every memory's neighbours, which the simulator depends on. Checked: 90 patients (30 seeds × 3 severities) give identical labels, cues, tries and model inputs on both.
+
+**Freeze again** (and commit the new files) only when the map changes, for example after the term links are rated.
+
+---
+
 ## Station 2: the damage simulator
 
 **File:** [src/simulator.py](src/simulator.py)
@@ -91,10 +111,10 @@ This is the merge of two branches: Branch 2's `Simulator` (graded damage, toughn
 ### How to use it
 
 ```python
-from load_graph import load_graph
-from simulator import SEVERITY, Simulator, add_importance, split_seeds
+from adapter import load_frozen
+from simulator import SEVERITY, Simulator, split_seeds
 
-g = add_importance(load_graph("Calvin"))
+g = load_frozen("Calvin", "conv-50")    # the frozen map, with the important memories
 sim = Simulator(g)                      # or Simulator(g, leak=0.6) to change a setting
 run = sim.run("medium", seed=0)         # one simulated patient
 
@@ -123,7 +143,7 @@ The same seed always gives the exact same patient. One healthy map plus 50 seeds
 
 A link works while its strength (its weight × how intact both memories are) is at least 0.2 and neither memory is erased. Otherwise it is **broken**: that is the task 2 label.
 
-**Recall tries: what the model sees.** For 1 in 5 memories, chosen only among those with a dataset question (62 for Calvin), the carer asks 5 times. Each try comes back without a cue, with the cue, or not at all, with a bit of noise. Cued recall works only if every link of the chain works.
+**Recall tries: what the model sees.** For 1 in 5 memories, chosen only among those with a dataset question (62 for Calvin), the carer asks 5 times. Each try comes back without a cue, with the cue, or not at all, with a bit of noise. The cue is the **carer's hint**: the memory with the strongest link on the healthy map (`hint="healthy"`, the default), since a carer cannot see which links still work. As for the labels, a hint only helps when it leads back to something the person can still recall: its link has to work, and the hint has to be accessible, or hard with its own working chain. `hint="best"` uses the hidden best chain instead (the first merged version, which no carer could know). With the carer's hint, a rule on the tries alone is right for 88 / 91 / 84% of the asked memories (mild / medium / severe), against 91 / 94 / 93% with the hidden chain.
 
 ### Link strength
 
@@ -157,9 +177,10 @@ The overall damage level and the erase threshold are not set by hand. For each s
 | `rounds`, `leak` | 5, 0.3 | How far and how strongly damage spreads. See the note on leak below |
 | `free_recall_threshold`, `cue_threshold` | 0.6, 0.2 | Strength needed to come back alone, and for a link to work |
 | `observed`, `tries`, `try_noise` | 0.2, 5, 0.05 | Midterm plan: 1 in 5 memories, 5 tries. At 0.05 accessible memories come back freely in about 83% of tries |
+| `hint` | "healthy" | The carer hints with the strongest healthy link; "best" = the hidden best chain |
 | `shuffle_damage` | False | True for the random control: same amount of damage, on random memories |
 
-**A note on leak.** Branch 2 found that the GCN only beat the baselines at `leak` 0.6. That makes sense: when damage does not spread along links, neighbours tell the model nothing. But we do **not** pick leak because our model wins, since that is the "easy by construction" problem from the midterm feedback. Leak 0.6 still keeps the literature order (see below), but only just at severe (old normal 18% vs newer important 21% lost). So **0.3 stays the default, and model results are reported at both 0.3 and 0.6.**
+**A note on leak.** Branch 2 found that the GCN only beat the baselines at `leak` 0.6 (when trained inside one patient on its 27 asked memories; across patients the picture is different, see "Stations 3 to 5"). That makes sense: when damage does not spread along links, neighbours tell the model nothing. But we do **not** pick leak because our model wins, since that is the "easy by construction" problem from the midterm feedback. Leak 0.6 still keeps the literature order (see below), but only just at severe (old normal 18% vs newer important 21% lost). So **0.3 stays the default, and model results are reported at both 0.3 and 0.6.**
 
 ### What it gives on Calvin (20 runs per severity)
 
@@ -241,6 +262,108 @@ train = [sim.run(severity, seed) for seed in split["train"] for severity in SEVE
 
 ---
 
+## Stations 3 to 5: the memory classifier (task 1)
+
+**Files:** [src/gcn_data.py](src/gcn_data.py) (model inputs), [src/gcn_model.py](src/gcn_model.py) (the models), [src/gcn_train.py](src/gcn_train.py) (training), [src/gcn_metrics.py](src/gcn_metrics.py) (scores), [src/run_gcn.py](src/run_gcn.py) (the whole experiment)
+**Tests:** `tests/test_gcn_*.py`, [tests/test_run_gcn.py](tests/test_run_gcn.py)
+
+**The task.** For a new simulated patient, guess every memory's label (accessible, hard to reach or lost) from the healthy map and the recall tries of the 27 asked memories. The real test is the **109 memories nobody asked about**: for the asked ones the tries nearly give the answer away.
+
+### What one patient looks like to the model
+
+`run_to_data` in `gcn_data.py` turns one simulator run into one small graph:
+
+| Part | Size (Calvin) | What it holds |
+|---|---|---|
+| Memory table `x` | 136 × 395 | one row per memory, below |
+| Links | 1,080 | the 540 healthy links, each in both directions. Link types and weights are not used yet |
+| Answer `y` | 136 | the hidden label, used only to learn from (training patients) and to grade (test patients) |
+
+The 395 numbers of each memory:
+
+| Numbers | What | The same for every patient? |
+|---|---|---|
+| 384 | the meaning of its text (Sentence-BERT) | yes |
+| 4 | its type: verbal, emotional, sensory, musical | yes |
+| 1 | its age: session ÷ 30 | yes |
+| 1 | mentions: in how many sessions its story is told, scaled to 0–1 | yes |
+| 1 | retold: part of a story told in 3+ sessions (yes/no) | yes |
+| 3 | share of its 5 tries that were free / cued / no recall | no: from this patient's tries |
+| 1 | asked flag: 1 if the carer asked about it | no |
+
+A memory nobody asked about has 0, 0, 0, 0 in the last four, so "never asked" and "asked, nothing came back" (0, 0, 1, 1) look different. The memory's id is never a number in the table, because ids are in age order and would give the age away.
+
+**Retold and mentions help by construction.** The simulator makes retold memories tougher, so these features are predictive because of how we built the damage. They stay in (a carer knows which stories a person keeps telling), but this is not a finding.
+
+### The two models
+
+Both have two graph layers, so a memory hears from memories up to two links away, and both end in 3 scores per memory.
+
+- **GCN** (`MemoryGCN`, Kipf & Welling): each layer averages a memory with its neighbours, then applies one learned weight table. A memory with 8 neighbours is only about 1 part in 9 of that average, so its own tries get diluted.
+- **GraphSAGE** (`MemorySAGE`, Hamilton et al. 2017): each layer keeps the memory and the average of its neighbours apart, with **two** learned weight tables. The model learns how much to rely on the memory itself and how much on its neighbours, separately for each kind of input. This fixed the GCN being worse than simply counting an asked memory's tries.
+
+### Training
+
+- **Patients:** 50 per block, split by patient as above: 30 to train, 10 to check (validation), 10 to test, each at all three severities (90 / 30 / 30 graphs).
+- **Loss:** cross-entropy, weighted by how rare each label is in the training patients (accessible 0.66, hard 1.28, lost 1.42), so the model can't do well by only saying "accessible".
+- **Stopping:** after every round over the training patients, the model is scored on the validation patients (macro-F1 on unobserved memories). The best version is kept, and training stops after 30 rounds without improvement. Test patients are never used for this.
+- **Same seed, same result:** the random seed is set before the model is built.
+- **Not tuned yet:** hidden size 64, dropout 0.5, learning rate 0.001 are defaults.
+- **Severity is not given to the model.** It has to work it out from the tries.
+
+### Scores
+
+All on the test patients, separately for **unobserved** (the real test), **observed** and all memories:
+- **macro-F1** (main): the F1 of each label, averaged so every label counts equally;
+- **recall** per label, especially **hard to reach** (how many truly hard memories the model finds);
+- balanced accuracy, accuracy, and the confusion matrix;
+- unobserved macro-F1 per severity.
+
+The whole experiment is repeated over **5 seed blocks** of new patients (0–49, 1000–1049, …, 4000–4049) and reported as mean ± std over the blocks.
+
+### How to run it
+
+```bash
+python src/run_gcn.py                          # GCN, leak 0.3, 5 blocks (about 1 minute)
+python src/run_gcn.py --model sage             # GraphSAGE
+python src/run_gcn.py --model sage --leak 0.6  # damage spreads more strongly
+python src/run_gcn.py --model sage --random-damage   # the random-damage control
+```
+
+It prints every block, the mean ± std of every score and the summed confusion matrix, and appends one row per block to **`results/task_a.csv`** (with the date and code version). Checkpoints go to `outputs/gcn/` (not committed).
+
+### Results on Calvin (30 October 2026, mean ± std over 5 blocks, test patients)
+
+| | GCN | **GraphSAGE** |
+|---|---|---|
+| **Unobserved macro-F1, leak 0.3** | 0.684 ± 0.006 | **0.738 ± 0.008** |
+| Unobserved recall on hard to reach, leak 0.3 | 0.55 | **0.63** |
+| Observed macro-F1, leak 0.3 | 0.818 | **0.891** |
+| **Unobserved macro-F1, leak 0.6** | 0.738 ± 0.013 | **0.778 ± 0.015** |
+| Unobserved recall on hard to reach, leak 0.6 | 0.65 | **0.70** |
+| Random-damage control, unobserved | 0.416 ± 0.013 | 0.400 ± 0.027 |
+
+GraphSAGE per severity (unobserved, leak 0.3): mild 0.68, medium 0.73, severe 0.77. For scale: always guessing the most common label gives about 0.22.
+
+GraphSAGE confusion matrix (unobserved, leak 0.3, summed over 5 blocks; rows = truth):
+
+| | said accessible | said hard | said lost |
+|---|---|---|---|
+| truly accessible | **6,638** | 1,228 | 169 |
+| truly hard | 755 | **2,666** | 801 |
+| truly lost | 81 | 877 | **3,135** |
+
+**What this shows:**
+- On memories nobody asked about, GraphSAGE gets about 3 in 4 right and finds about two thirds of the hard-to-reach ones. Its mistakes are almost always one step off (hard ↔ accessible, hard ↔ lost); accessible and lost are rarely mixed up.
+- It does better when damage spreads more (leak 0.6), as expected: neighbours then say more about a memory.
+- **The random-damage control stays near chance** (0.40), for both models. There, the same damage sits on random memories, so age, links and spreading say nothing. GraphSAGE's gain over the GCN shows up only on realistic damage, so it comes from learning the simulator's patterns, not from a leak.
+- On asked memories, GraphSAGE (accuracy 0.90) now beats simply counting their tries (about 0.88).
+- The validation patients prefer GraphSAGE by the same margin (0.744 vs 0.681 at leak 0.3), so it wasn't picked by looking at the test patients.
+
+**What this does not show yet:** how much of the score comes from the **links** rather than from each memory's own age and text. That needs the same model with the links removed, and the simple baselines (next steps).
+
+---
+
 ## Tests
 
 ```bash
@@ -258,6 +381,12 @@ python -m unittest discover tests
   - Every link has a working or broken label that matches the broken links.
   - The random control moves the damage; only memories with a question get tries; tries follow the label.
   - Train, val and test patients never overlap; calibration seeds are never used for patients.
+  - The carer's hint is the strongest healthy link, skips tellings of the same story, and only helps when it leads to something the person can still recall; the hint changes only the tries, never the labels.
+- [tests/test_adapter.py](tests/test_adapter.py): a frozen map loads back with every attribute, in the same order, and gives the same patient.
+- `tests/test_gcn_data.py`: only asked memories get try numbers; hidden simulator values never enter the inputs; all severities of a patient stay in one split.
+- `tests/test_gcn_model.py`: both models (GCN and GraphSAGE) give 3 scores per memory, learn, and handle memories without links; GraphSAGE keeps its own weight for the memory itself.
+- `tests/test_gcn_train.py`, `tests/test_gcn_metrics.py`: class weights from training patients only; the best validation checkpoint is restored; observed and unobserved are scored apart.
+- [tests/test_run_gcn.py](tests/test_run_gcn.py): the options, scores per severity, one full row per block, and the results file keeps one header.
 
 ---
 
@@ -268,15 +397,19 @@ python -m unittest discover tests
 - **Only 6 newer important memories**, so the "newer important" numbers are noisy.
 - **Most hard-to-reach memories are one link from an accessible one** (mean chain length 1.03–1.20). If a simple "count the links" method does as well as the graph model, that is why.
 - **Only Calvin has reviewed important memories.** For other people, no memory gets extra toughness.
-- **The term links are not rated by hand yet.** If the ratings come back bad, the map changes, and the numbers above will too.
+- **The term links are not rated by hand yet.** If the ratings come back bad, the map changes (freeze it again), and the numbers above will too.
+- **Hard to reach is not the smallest group** at mild and medium, and it grows with severity. In typical Alzheimer's, hints help less than that (Teichmann et al. 2017), so our simulated patients respond to hints more than real ones, and results on hard to reach are optimistic. Kept on purpose, so there are enough hard-to-reach memories to learn from.
+- **Only memories with a dataset question are ever asked about** (62 of 136). Checked: they look like the other 74 (same age, links, retold share and label mix), so this does not skew anything.
+- **The models ignore link types and weights**, and are not tuned.
+- **One person:** every patient shares Calvin's map, so the models can learn "this memory is usually lost". This shows learnability on Calvin's map, not on a new person.
 
 ## Not built yet
 
 | Next | What | File (planned) |
 |---|---|---|
-| 1 | Save the healthy map as two tables and share them, so everyone has the exact same map | `src/adapter.py` |
-| 2 | Turn the tables into the format PyTorch Geometric needs | `src/load.py` |
-| 3 | Build what the model sees, with checks that nothing hidden leaks in | `src/features.py` |
-| 4 | Simple baselines: most common label, count links, features only, label propagation, KNN | `src/baselines.py` |
-| 5 | Graph models: GCN, R-GCN, GAT / graph transformer, link scorer | `src/models.py` |
-| 6 | Run everything at leak 0.3 and 0.6, and save scores | `src/run.py`, `results/` |
+| 1 | Simple baselines next to the models, on the same patients: most common label, count links, features only (no links), label propagation, and GraphSAGE with the links removed. This answers how much the links add | `src/baselines.py` (a first version is on the `baselines` branch, trained inside one patient) |
+| 2 | Small tuning on the validation patients (hidden size, dropout, learning rate) | `src/run_gcn.py` |
+| 3 | Ablations: without the text, without the tries, without each link type | `src/run_gcn.py` |
+| 4 | R-GCN (one weight per link type), and a simulator setting where some link types break more easily | `src/gcn_model.py`, `src/simulator.py` |
+| 5 | Task 2: a separate model that scores which links still work, and the cue ranking (hit@1) | — |
+| 6 | Explainability (GNNExplainer), after the simulator records why each memory got its label | — |
