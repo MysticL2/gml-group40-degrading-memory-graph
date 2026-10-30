@@ -292,7 +292,7 @@ def result_row(args, block, date, commit):
     return row
 
 
-def append_rows(path, rows):
+def append_rows(path, rows, columns=RESULT_COLUMNS):
     """Append rows to a results CSV, writing the header when the file is new."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -300,12 +300,12 @@ def append_rows(path, rows):
     if not new_file:
         with path.open(newline="", encoding="utf-8") as stream:
             header = next(csv.reader(stream), [])
-        if tuple(header) != RESULT_COLUMNS:
+        if tuple(header) != tuple(columns):
             raise ValueError(
                 f"{path} has different columns; move it aside or pass --results"
             )
     with path.open("a", newline="", encoding="utf-8") as stream:
-        writer = csv.DictWriter(stream, fieldnames=RESULT_COLUMNS)
+        writer = csv.DictWriter(stream, fieldnames=columns)
         if new_file:
             writer.writeheader()
         writer.writerows(rows)

@@ -243,3 +243,5 @@ CLAUDE.md
 
 #extra docs
 docs/
+# link scorer checkpoints and per-run metrics (results/task_b.csv is the summary to commit)
+outputs/links/

@@ -160,6 +160,20 @@ python src/run_gcn.py --model sage      # GraphSAGE layers: a memory's own tries
 Each run appends one row per block to `results/task_a.csv` (commit this file). Checkpoints and
 full metrics go to `outputs/gcn/<damage>_leak<leak>/block<seed>/` (not committed).
 
+**10. Train and evaluate the link scorer (task 2)**
+
+A separate model scores how likely each healthy link still works, and for every truly hard-to-reach
+memory its top-scored link is the cue to try (hit@1). Same patients, seed blocks and options as step 9.
+
+```bash
+python src/run_links.py                   # leak 0.3, 5 blocks, about 2 minutes
+python src/run_links.py --leak 0.6
+python src/run_links.py --random-damage
+```
+
+Each run appends one row per block to `results/task_b.csv` (commit this file). Checkpoints go to
+`outputs/links/` (not committed).
+
 ## Code overview
 | File | What it does |
 |---|---|
@@ -178,9 +192,14 @@ full metrics go to `outputs/gcn/<damage>_leak<leak>/block<seed>/` (not committed
 | `src/gcn_train.py` | Weighted training, validation, early stopping and checkpointing |
 | `src/gcn_metrics.py` | Classification metrics for all, observed and unobserved memories |
 | `src/run_gcn.py` | Runs the complete GCN training and held-out evaluation pipeline |
+| `src/link_data.py` | Task 2: adds the healthy link features and the working/broken targets to each simulated patient |
+| `src/link_model.py` | Task 2: the link scorer (its own GraphSAGE layers + a small network per link) |
+| `src/link_train.py` | Task 2: training, ROC-AUC and AP, and the cue ranking (hit@1) |
+| `src/run_links.py` | Task 2: the complete link-scorer experiment, written to `results/task_b.csv` |
 | `tests/test_terms.py` | Tests for the term links |
 | `tests/test_simulator.py` | Tests for the simulator |
 | `tests/test_adapter.py` | Tests that a frozen graph loads back identical, in the same order |
+| `tests/test_link_*.py`, `tests/test_run_links.py` | Tests for the task 2 inputs, model, scores, cue ranking and runner |
 | `analysis/term_report.py` | Numbers about the term links for all 20 people. Changes nothing in the graph |
 | `analysis/term_options.py` | Compares the link rules we tried, for one person. Changes nothing in the graph |
 | `analysis/label_spread.py` | How evenly each person's memories are spread over the 4 route labels |
