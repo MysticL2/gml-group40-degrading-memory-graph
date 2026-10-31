@@ -43,6 +43,7 @@ class RunLinksTests(unittest.TestCase):
         # medium is not among these test graphs, so it has no score
         self.assertIsNone(row["unobserved_roc_auc_medium"])
         self.assertIsNotNone(row["all_hit_at_1_with_task1"])
+        self.assertIsNotNone(row["all_end_to_end_coverage"])
 
     def test_task_2_rows_go_under_their_own_header(self):
         row = {column: 1 for column in RESULT_COLUMNS}

@@ -311,7 +311,7 @@ Both have two graph layers, so a memory hears from memories up to two links away
 - **Loss:** cross-entropy, weighted by how rare each label is in the training patients (accessible 0.66, hard 1.28, lost 1.42), so the model can't do well by only saying "accessible".
 - **Stopping:** after every round over the training patients, the model is scored on the validation patients (macro-F1 on unobserved memories). The best version is kept, and training stops after 30 rounds without improvement. Test patients are never used for this.
 - **Same seed, same result:** the random seed is set before the model is built.
-- **Not tuned yet:** hidden size 64, dropout 0.5, learning rate 0.001 are defaults.
+- **Not tuned yet:** hidden size 64, dropout 0.5, learning rate 0.001 and weight decay 0.0005 are defaults. Tuning is handed over to the baselines work; see "Hand-over: tuning" below.
 - **Severity is not given to the model.** It has to work it out from the tries.
 
 ### Scores
@@ -409,6 +409,17 @@ hit@1 is a report card only: it is never used in training, and validation stops 
 
 For the second way, `run_links.py` trains a task 1 GraphSAGE model on the same training and validation patients, with the same settings and seed as `run_gcn.py --model sage` (checked: the weights come out identical in all 5 blocks). It only uses task 1's **predictions**, never the true labels. Neither model is changed: the product is a fixed formula applied after training, chosen in advance and not tuned on test patients.
 
+### End to end: both models together
+
+hit@1 above still tells the models which memories are truly hard. A carer wouldn't know that. In the end-to-end version, the two models are used the way a carer would use them:
+1. Task 1 says which memories are hard ("hard" is its most likely label).
+2. For each of those, task 2 suggests a cue, ranked by link score × task 1's P(other end accessible).
+
+Three numbers, each also for unobserved memories only:
+- **Hit rate:** of the truly hard memories (that have a valid cue), the share that task 1 calls hard **and** whose suggested cue is valid. A hard memory that task 1 misses counts as a miss. It uses the same denominator as hit@1, so the gap shows what task 1's mistakes cost.
+- **Coverage:** of the truly hard memories, the share task 1 calls hard at all.
+- **Precision:** of the memories task 1 calls hard, the share whose suggested cue really brings them back. The rest are truly accessible (a hint isn't needed, but does no harm) or truly lost (no hint can work).
+
 ### How to run it
 
 ```bash
@@ -431,6 +442,11 @@ It prints every block and the mean ± std of every score, and appends one row pe
 | hit@1 by link score alone, unobserved hard memories | 0.859 | 0.837 | 0.664 |
 | **hit@1 with task 1, all true hard memories** | **0.917 ± 0.011** | **0.924 ± 0.009** | 0.687 ± 0.014 |
 | hit@1 with task 1, unobserved hard memories | 0.917 | 0.923 | 0.680 |
+| **End to end: hit rate, all memories** | **0.629 ± 0.028** | **0.680 ± 0.043** | 0.258 ± 0.034 |
+| End to end: hit rate, unobserved memories | 0.594 | 0.654 | 0.187 |
+| End to end: coverage (all / unobserved) | 0.673 / 0.634 | 0.730 / 0.701 | 0.382 / 0.296 |
+| End to end: precision (all / unobserved) | 0.563 / 0.523 | 0.601 / 0.568 | 0.265 / 0.184 |
+| Unobserved memories called hard are truly accessible / hard / lost | 26 / 56 / 18% | 22 / 61 / 17% | 44 / 30 / 26% |
 
 The share of working links per severity matches the simulator: 85 / 69 / 42% (mild / medium / severe) at leak 0.3.
 
@@ -440,11 +456,45 @@ The share of working links per severity matches the simulator: 85 / 69 / 42% (mi
 - **By link score alone, the top-ranked link is a working cue for about 6 in 7 hard memories** (hit@1 0.87). For scale, on block 0's test patients (a one-off check, not in the results file): a random link hits 0.43, the busiest neighbour 0.58, and the carer's strongest healthy link 0.49.
 - **By link score alone, hit@1 is a bit lower at leak 0.6 even though the link scores are better.** The link model ranks links only by "does it still work?". When damage spreads more, more of a hard memory's working links lead to other hard memories, which don't count as a cue. 70% of its misses are like this. Example (patient 40, medium): memory 30's top link (score 0.98) works but leads to hard memory 31, while three links to accessible memories scored 0.92–0.96.
 - **Adding task 1 fixes most of that:** hit@1 rises to **0.92** at both leaks (+0.05 at leak 0.3, +0.08 at leak 0.6), and now leak 0.6 is no longer lower. For memory 30: link to 31 is 0.98 × 0.75 = 0.73, link to 23 is 0.96 × 1.00 = 0.96, so 23 (accessible) is now picked. On random damage it barely helps (0.67 → 0.69), as expected, since task 1 itself is weak there.
+- **End to end, about 6 in 10 truly hard memories get a working cue** (hit rate 0.63 at leak 0.3, 0.59 for unobserved memories). The drop from 0.92 comes almost entirely from **task 1 not finding the hard memories**: it finds 67% of them (coverage, close to task 1's own recall on hard). When it does find one, the suggested cue works about 93% of the time (0.629 / 0.673).
+- **Of the memories task 1 calls hard, a bit over half get a working cue** (precision 0.56). Among the unobserved ones it calls hard, 56% really are hard, 26% are accessible (an unneeded hint, but no harm done), and 18% are lost (no hint can work).
+- **So the weak link is task 1's hard-to-reach class, not the cue.** Improving task 1's recall and precision on hard is what would raise the end-to-end score.
 
 **What this does not show yet:**
 - **Whether 0.87 is good.** Most hard memories have several working cues, so even a simple pick may score well. That needs the comparison picks (a random link, the busiest neighbour, the carer's strongest healthy link), planned for the baselines phase.
-- **The end-to-end version,** where task 1 also has to find the hard memories first. Here hit@1 is still measured on the truly hard memories.
 - **Whether a learned combination does better** than the fixed product, for example feeding task 1's predictions into the link model, or training with a ranking loss.
+
+---
+
+## Hand-over: tuning
+
+Not done yet; it goes together with the baselines, so every model gets the same tuning effort on the same patients (CLAUDE.md §8).
+
+**The settings that exist now.** The same defaults, all command-line options, are used in both runners:
+
+| Setting | Option | Default | Notes |
+|---|---|---|---|
+| hidden size | `--hidden-dim` | 64 | numbers per memory inside the model |
+| dropout | `--dropout` | 0.5 | |
+| learning rate | `--learning-rate` | 0.001 | Adam |
+| weight decay | `--weight-decay` | 0.0005 | |
+| batch size | `--batch-size` | 5 | patients per training step |
+| max epochs / patience | `--epochs`, `--patience` | 300 / 30 | early stopping on validation |
+| model | `--model` (run_gcn only) | `gcn` | `sage` is the better one |
+| model seed | `--model-seed` | 0 | |
+
+**Rules, so the results stay valid:**
+- **Choose on validation patients only,** by validation macro-F1 on unobserved memories for task 1 (ROC-AUC on unobserved links for task 2). Test patients are used once, for the chosen setting only.
+- **Tune at leak 0.3**, then use the chosen setting unchanged at leak 0.6 and on the random control. Say so in the report.
+- **Same budget for every rung** of the baseline ladder (the same number of settings tried, on the same seed blocks).
+
+**`src/tune_gcn.py`, a starting point.** It tries 16 settings (hidden 64/128, dropout 0.2/0.5, learning rate 0.001/0.003, weight decay 0.0005/0.005) on all 5 seed blocks, scores them on validation patients only, and appends one row per setting and block to `results/tuning_task1.csv`. The current defaults are in its grid, so it also re-scores them. Smoke-tested on one block. The full run (80 trainings, about 30 minutes) has not been done.
+
+```bash
+python src/tune_gcn.py            # GraphSAGE, leak 0.3, 5 blocks
+```
+
+**One catch when changing task 1's settings.** `run_links.py` trains its own copy of the task 1 model for the "with task 1" ranking and the end-to-end score. It currently reuses the **link model's** options (`--hidden-dim`, `--dropout`, `--learning-rate`, `--weight-decay`). That only works because both use the same defaults. If task 1 gets tuned settings, `run_links.py` needs separate task 1 options (for example `--task1-hidden-dim`), or its task 1 model will no longer match `run_gcn.py`.
 
 ---
 
@@ -522,6 +572,8 @@ The model gets 6 numbers per link (which types it has and their weights), not th
 
 **Why multiply by task 1's prediction?** The link model only learns "does the link work?". A good cue must also lead to a memory the person can recall, and that is what task 1 predicts. Multiplying the two is a fixed formula applied after training; no model learns it.
 
+**What is "end to end"?** hit@1 tells the models which memories are truly hard. End to end, task 1 has to find them itself, then task 2 suggests their cue, which is how a carer would use the two. A hard memory task 1 misses gets no cue and counts as a miss. That's why it scores lower (0.63 vs 0.92): the cues are fine, but task 1 finds only about two thirds of the hard memories.
+
 ---
 
 ## Tests
@@ -573,8 +625,8 @@ python -m unittest discover tests
 | Next | What | File (planned) |
 |---|---|---|
 | 1 | Simple baselines next to the models, on the same patients: most common label, count links, features only (no links), label propagation, and GraphSAGE with the links removed. This answers how much the links add | `src/baselines.py` (a first version is on the `baselines` branch, trained inside one patient) |
-| 2 | Small tuning on the validation patients (hidden size, dropout, learning rate) | `src/run_gcn.py` |
+| 2 | Tuning on the validation patients, with the same effort for the models and the baselines (see "Hand-over: tuning" below) | `src/tune_gcn.py` (a first version) |
 | 3 | Ablations: without the text, without the tries, without each link type | `src/run_gcn.py` |
 | 4 | R-GCN (one weight per link type), and a simulator setting where some link types break more easily | `src/gcn_model.py`, `src/simulator.py` |
-| 5 | Task 2 next steps: comparison picks for hit@1 (random link, busiest neighbour, carer's strongest healthy link) in the results file, and the plan's link baselines; the end-to-end version with task 1 | `src/run_links.py` |
+| 5 | Task 2 next steps: comparison picks for hit@1 (random link, busiest neighbour, carer's strongest healthy link) in the results file, and the plan's link baselines | `src/run_links.py` |
 | 6 | Explainability (GNNExplainer), after the simulator records why each memory got its label | — |

@@ -15,12 +15,14 @@ from link_model import LinkScorer
 from gcn_model import MemorySAGE
 from link_train import (
     cue_hits,
+    end_to_end_cues,
     evaluate_links,
     fit_links,
     link_metrics,
     link_pos_weight,
     link_scores,
     summarise_cues,
+    summarise_end_to_end,
 )
 
 INF = float("inf")
@@ -89,6 +91,29 @@ class CueRankingTests(unittest.TestCase):
         self.assertEqual(counts["all"], {"hard": 6, "with_valid_cue": 4, "hits": 3})
         self.assertEqual(counts["unobserved"], {"hard": 5, "with_valid_cue": 3, "hits": 2})
 
+    def test_end_to_end_counts_task1_misses_and_false_alarms(self):
+        # task 1 calls 0 (truly accessible), 1, 3 (truly lost), 4 and 5 hard; it misses hard 2.
+        # Hard 6 and 7 have no valid cue, so they are not eligible, whatever task 1 says
+        weights = torch.tensor([1.0, 0.5, 0.5, 0.0, 0.5, 0.5, 0.5, 0.5])
+        predicted = torch.tensor([1, 1, 0, 1, 1, 1, 0, 0])
+        counts = end_to_end_cues(**self.inputs, predicted=predicted, endpoint_weight=weights)
+        self.assertEqual(
+            {key: counts["all"][key] for key in ("eligible", "found", "hits", "called_hard")},
+            {"eligible": 4, "found": 3, "hits": 3, "called_hard": 5},
+        )
+        self.assertEqual(
+            [counts["all"][f"called_hard_truly_{name}"] for name in ("accessible", "hard", "lost")],
+            [1, 3, 1],
+        )
+        # memory 1 was asked about, so it is left out of the unobserved counts
+        self.assertEqual(
+            {key: counts["unobserved"][key] for key in ("eligible", "found", "hits", "called_hard")},
+            {"eligible": 3, "found": 2, "hits": 2, "called_hard": 4},
+        )
+        report = summarise_end_to_end(counts)["all"]
+        self.assertEqual((report["hit_rate"], report["coverage"]), (0.75, 0.75))
+        self.assertEqual(report["precision"], 0.6)
+
     def test_hit_at_1_is_out_of_memories_that_have_a_valid_cue(self):
         report = summarise_cues(self.counts)
         self.assertEqual(report["all"]["hit_at_1"], 0.5)
@@ -139,8 +164,11 @@ class LinkTrainingTests(unittest.TestCase):
         both = evaluate_links(LinkScorer(hidden_dim=8), loader, criterion, "cpu",
                               node_model=MemorySAGE(hidden_dim=8))
         self.assertNotIn("cues_with_task1", alone)
+        self.assertNotIn("end_to_end", alone)
         self.assertEqual(both["cues"], alone["cues"])
         self.assertEqual(both["cues_with_task1"]["all"]["hard"], alone["cues"]["all"]["hard"])
+        self.assertEqual(both["end_to_end"]["all"]["eligible"],
+                         alone["cues"]["all"]["with_valid_cue"])
 
     def test_empty_splits_are_rejected(self):
         with tempfile.TemporaryDirectory() as folder, self.assertRaises(ValueError):

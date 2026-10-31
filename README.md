@@ -2,7 +2,7 @@
 
 Telling lost memories from hard-to-reach ones in a degrading memory graph.
 
-**What is built and how it works:** [IMPLEMENTATION.md](IMPLEMENTATION.md) (memory map, damage simulator, memory classifier and its results). Decisions, walkthroughs and reviews are in [docs/](docs/).
+**What is built and how it works:** [IMPLEMENTATION.md](IMPLEMENTATION.md): the memory map, the damage simulator, the two models (task 1: the state of each memory; task 2: which links still work and which cue to try), their results, and short answers to common questions. Decisions, walkthroughs and reviews are in [docs/](docs/).
 
 ## Setup (do once)
 ```bash
@@ -62,7 +62,7 @@ python download_data.py
 
 - **Recall attempts:** the dataset has questions like "When was Calvin's concert in Tokyo?". Each one points to the memories it is about (62 of Calvin's 136 memories have at least one). We keep them as attempts to remember. Trick questions (category 5, which ask about the wrong person on purpose) and questions only about the other speaker are skipped.
 
-    **Why:** if the model saw the damaged graph directly, it could read the answer from the links (no links left = lost, weak links = hard to reach). Instead, the simulator "asks" these questions on the damaged graph, and the model only sees which ones were answered. A failed question can mean the memory is lost or just hard to reach, and the model has to look at the neighbouring memories to tell which. That is why a graph model is needed.
+    **Why:** if the model saw the damaged graph directly, it could read the answer from the links (no links left = lost, weak links = hard to reach). Instead, for each simulated patient the simulator "asks" about 27 of these 62 memories, 5 times each, and the model only sees how each try went (came back alone, only with a hint, or not at all). A failed question can mean the memory is lost or just hard to reach, and the model has to look at the neighbouring memories to tell which. That is why a graph model is needed.
 
 ## How to run
 All commands are run from this repo's folder.
@@ -95,7 +95,7 @@ For Calvin you should see **136 memories, 540 links: 73 conversation, 352 term, 
 
 **3. Run the tests**
 ```bash
-python -m unittest discover tests
+python -m unittest discover tests     # 131 tests, a few seconds
 ```
 
 **4. Numbers about the term links (optional)**
@@ -140,7 +140,7 @@ python src/adapter.py Melanie conv-26    # someone else (no memory marked import
 ```
 In code: `from adapter import load_frozen; g = load_frozen("Calvin", "conv-50")` gives the same graph as `add_importance(load_graph("Calvin"))`.
 
-**9. Train and evaluate the GCN**
+**9. Train and evaluate the memory classifier (task 1)**
 
 The command creates 50 simulated patients, runs each at mild, medium and severe damage, and keeps
 all three versions of a patient in the same train/validation/test split. It trains with weighted
@@ -157,15 +157,21 @@ python src/run_gcn.py --random-damage   # the random-damage control
 python src/run_gcn.py --model sage      # GraphSAGE layers: a memory's own tries kept apart from its neighbours'
 ```
 
-Each run appends one row per block to `results/task_a.csv` (commit this file). Checkpoints and
-full metrics go to `outputs/gcn/<damage>_leak<leak>/block<seed>/` (not committed).
+The default model is the GCN; GraphSAGE (`--model sage`) is the better one. Each run appends one
+row per block to `results/task_a.csv` (commit this file). Checkpoints and full metrics go to
+`outputs/gcn/<model>_<damage>_leak<leak>/block<seed>/` (not committed).
+
+The settings are not tuned yet. Tuning is handed over to the baselines work; see "Hand-over:
+tuning" in [IMPLEMENTATION.md](IMPLEMENTATION.md). `python src/tune_gcn.py` is a starting point
+(validation patients only).
 
 **10. Train and evaluate the link scorer (task 2)**
 
 A separate model scores how likely each healthy link still works, and for every truly hard-to-reach
 memory its top-scored link is the cue to try (hit@1). The cue is ranked twice: by link score alone,
-and by link score × a task 1 model's predicted chance that the other end is accessible. Same
-patients, seed blocks and options as step 9.
+and by link score × a task 1 model's predicted chance that the other end is accessible. Both
+models are also scored together, end to end: task 1 picks which memories are hard, task 2 their
+cue. Same patients, seed blocks and options as step 9.
 
 ```bash
 python src/run_links.py                   # leak 0.3, 5 blocks, about 3-4 minutes
@@ -190,10 +196,11 @@ Each run appends one row per block to `results/task_b.csv` (commit this file). C
 | `src/explore.py` | A web page to look at the graph and the simulator (zoom, click, change patient and severity) |
 | `src/adapter.py` | Freezes a person's graph to `nodes.csv`, `edges.csv` and `embeddings.npy`, and loads it back (`load_frozen`) |
 | `src/gcn_data.py` | Converts simulator runs into PyTorch Geometric graphs and creates patient-level splits |
-| `src/gcn_model.py` | Two-layer GCN that predicts accessible, hard-to-reach or lost for each memory |
+| `src/gcn_model.py` | Task 1 models: a two-layer GCN and GraphSAGE that predict accessible, hard to reach or lost for each memory |
 | `src/gcn_train.py` | Weighted training, validation, early stopping and checkpointing |
 | `src/gcn_metrics.py` | Classification metrics for all, observed and unobserved memories |
-| `src/run_gcn.py` | Runs the complete GCN training and held-out evaluation pipeline |
+| `src/run_gcn.py` | Task 1: the complete experiment (5 seed blocks, any leak, random control), written to `results/task_a.csv` |
+| `src/tune_gcn.py` | Tunes the task 1 model on validation patients only (a starting point; not run in full yet) |
 | `src/link_data.py` | Task 2: adds the healthy link features and the working/broken targets to each simulated patient |
 | `src/link_model.py` | Task 2: the link scorer (its own GraphSAGE layers + a small network per link) |
 | `src/link_train.py` | Task 2: training, ROC-AUC and AP, and the cue ranking (hit@1) |
@@ -201,6 +208,7 @@ Each run appends one row per block to `results/task_b.csv` (commit this file). C
 | `tests/test_terms.py` | Tests for the term links |
 | `tests/test_simulator.py` | Tests for the simulator |
 | `tests/test_adapter.py` | Tests that a frozen graph loads back identical, in the same order |
+| `tests/test_gcn_*.py`, `tests/test_run_gcn.py`, `tests/test_tune_gcn.py` | Tests for the task 1 inputs (including leakage checks), models, training, scores, runner and tuning |
 | `tests/test_link_*.py`, `tests/test_run_links.py` | Tests for the task 2 inputs, model, scores, cue ranking and runner |
 | `analysis/term_report.py` | Numbers about the term links for all 20 people. Changes nothing in the graph |
 | `analysis/term_options.py` | Compares the link rules we tried, for one person. Changes nothing in the graph |
@@ -211,6 +219,8 @@ Each run appends one row per block to `results/task_b.csv` (commit this file). C
 | `analysis/damage_pictures.py` | Pictures of Calvin's graph when healthy and after each severity of damage. Changes nothing in the graph |
 | `analysis/damage_stats.py` | Prints what the simulator does to Calvin's graph as a table. Changes nothing in the graph |
 | `analysis/compare_settings.py` | Checks that simulator settings keep the order from the literature (old important < old normal < newer important < newer normal memories lost) |
+| `outputs/frozen/conv-50_Calvin/` | Calvin's frozen graph (`nodes.csv`, `edges.csv`, `embeddings.npy`), what the models load |
+| `results/task_a.csv`, `results/task_b.csv` | One row per (model, seed block, setting) for task 1 and task 2 |
 | `IMPLEMENTATION.md` | What is built so far and how it works, with the latest results |
 | `docs/DECISIONS.md` | What we decided and what is still open |
 | `docs/CODE_WALKTHROUGH.md` | Every data and simulator file, function by function (26 Oct) |
@@ -230,6 +240,7 @@ Each run appends one row per block to `results/task_b.csv` (commit this file). C
 - Music is rare for most people (0 to 6 musical memories). Four people have many: Calvin 52, Jon 45, Dave 25, Gina 24. For Calvin, 49 of the 52 come from the word check, not the LLM.
 - Even for Calvin, emotional (11) and sensory (8) memories are few.
 - The settings for important episodes (similarity 0.7, 3 sessions, score 4) were picked by looking at Calvin only. For Calvin most important episodes are about music, so importance and the musical label overlap.
+- The limits of the simulator and the models (one person, untuned models, an optimistic hard-to-reach class, a task 2 that is partly easy by construction) are in "Known limits right now" in [IMPLEMENTATION.md](IMPLEMENTATION.md).
 
 ## References
 - Anderson, J. R. (1974). Retrieval of propositional information from long-term memory. *Cognitive Psychology*, 6(4), 451–474.

@@ -7,7 +7,7 @@ import torch
 from sklearn.metrics import average_precision_score, roc_auc_score
 from torch_geometric.loader import DataLoader
 
-from gcn_data import TARGET_TO_ID
+from gcn_data import TARGET_LABELS, TARGET_TO_ID
 from gcn_train import TrainingConfig, _save_checkpoint, set_random_seed
 
 
@@ -51,19 +51,15 @@ def link_metrics(probabilities, working, observed):
     }
 
 
-def cue_hits(probabilities, link_index, working, labels, hops, story_index, revealed,
-             endpoint_weight=None):
-    """Count, for every truly hard memory, whether its top-scored link is a working cue.
+def _cue_outcomes(probabilities, link_index, working, labels, hops, story_index,
+                  endpoint_weight=None):
+    """For every truly hard memory: (memory, has a valid cue, top-ranked candidate is valid).
 
-    A hard memory's candidates are its links to memories outside its own story. The top-scored
-    candidate is a hit when that link works and the memory at its other end is accessible, or is
-    hard and closer to an accessible memory (fewer hops), so following it leads to something the
-    person can recall. A memory with no such candidate cannot be hit by any ranking: it is counted
-    in "hard" but not in "with_valid_cue". Returns counts for all and for unobserved memories.
-
-    With ``endpoint_weight`` (one number per memory, for example task 1's predicted chance that
-    a memory is accessible), a candidate is ranked by its link score times the weight of the
-    memory at its other end, instead of by its link score alone.
+    A hard memory's candidates are its links to memories outside its own story. A candidate is
+    valid when its link works and the memory at its other end is accessible, or is hard and
+    closer to an accessible memory (fewer hops), so following it leads to something the person
+    can recall. Candidates are ranked by link score, or by link score times ``endpoint_weight`` of
+    the memory at the other end when it is given.
     """
     weight = None
     if endpoint_weight is not None:
@@ -74,7 +70,6 @@ def cue_hits(probabilities, link_index, working, labels, hops, story_index, reve
     labels = torch.as_tensor(labels).detach().cpu().tolist()
     hops = torch.as_tensor(hops).detach().cpu().tolist()
     story = torch.as_tensor(story_index).detach().cpu().tolist()
-    revealed = torch.as_tensor(revealed).detach().cpu().tolist()
 
     # each memory's links to other stories, as (link number, other end)
     candidates = defaultdict(list)
@@ -84,25 +79,103 @@ def cue_hits(probabilities, link_index, working, labels, hops, story_index, reve
         candidates[a].append((number, b))
         candidates[b].append((number, a))
 
-    counts = {subset: {"hard": 0, "with_valid_cue": 0, "hits": 0} for subset in CUE_SUBSETS}
     for memory, label in enumerate(labels):
         if label != HARD:
             continue
-        subsets = ("all",) if revealed[memory] else CUE_SUBSETS
         options = candidates[memory]
         valid = [working[number] == 1 and hops[other] < hops[memory] for number, other in options]
+
         # the highest score wins; with equal scores, the first link in graph order
         def rank(k):
             number, other = options[k]
             return probabilities[number] * (1.0 if weight is None else weight[other])
 
         best = max(range(len(options)), key=rank, default=None)
-        for subset in subsets:
+        yield memory, any(valid), any(valid) and valid[best]
+
+
+def cue_hits(probabilities, link_index, working, labels, hops, story_index, revealed,
+             endpoint_weight=None):
+    """Count, for every truly hard memory, whether its top-ranked link is a valid cue.
+
+    A memory with no valid candidate cannot be hit by any ranking: it is counted in "hard" but
+    not in "with_valid_cue". With ``endpoint_weight`` (for example task 1's predicted chance that
+    a memory is accessible), candidates are ranked by link score times the weight of the memory
+    at their other end. Returns counts for all and for unobserved memories.
+    """
+    revealed = torch.as_tensor(revealed).detach().cpu().tolist()
+    counts = {subset: {"hard": 0, "with_valid_cue": 0, "hits": 0} for subset in CUE_SUBSETS}
+    for memory, has_valid, hit in _cue_outcomes(
+        probabilities, link_index, working, labels, hops, story_index, endpoint_weight
+    ):
+        for subset in ("all",) if revealed[memory] else CUE_SUBSETS:
             counts[subset]["hard"] += 1
-            if any(valid):
+            if has_valid:
                 counts[subset]["with_valid_cue"] += 1
-                counts[subset]["hits"] += int(valid[best])
+                counts[subset]["hits"] += int(hit)
     return counts
+
+
+def end_to_end_cues(probabilities, link_index, working, labels, hops, story_index, revealed,
+                    predicted, endpoint_weight):
+    """Count how the two models do together, the way a carer would use them.
+
+    Task 1 says which memories are hard (``predicted``, one label per memory), and task 2
+    suggests a cue for each of them, ranked by link score times ``endpoint_weight``. Counts:
+    eligible: truly hard memories that have a valid cue (the hit@1 denominator);
+    found: of those, the ones task 1 calls hard;
+    hits: of those, the ones whose suggested cue is valid;
+    called_hard and called_hard_truly_<label>: the memories task 1 calls hard, by true label.
+    """
+    labels_list = torch.as_tensor(labels).detach().cpu().tolist()
+    predicted = torch.as_tensor(predicted).detach().cpu().tolist()
+    revealed = torch.as_tensor(revealed).detach().cpu().tolist()
+    outcomes = {
+        memory: (has_valid, hit)
+        for memory, has_valid, hit in _cue_outcomes(
+            probabilities, link_index, working, labels, hops, story_index, endpoint_weight
+        )
+    }
+
+    keys = ("eligible", "found", "hits", "called_hard",
+            *(f"called_hard_truly_{name}" for name in TARGET_LABELS))
+    counts = {subset: dict.fromkeys(keys, 0) for subset in CUE_SUBSETS}
+    for memory, (truth, guess) in enumerate(zip(labels_list, predicted)):
+        has_valid, hit = outcomes.get(memory, (False, False))
+        for subset in ("all",) if revealed[memory] else CUE_SUBSETS:
+            values = counts[subset]
+            if guess == HARD:
+                values["called_hard"] += 1
+                values[f"called_hard_truly_{TARGET_LABELS[truth]}"] += 1
+            if has_valid:
+                values["eligible"] += 1
+                if guess == HARD:
+                    values["found"] += 1
+                    values["hits"] += int(hit)
+    return counts
+
+
+def summarise_end_to_end(counts):
+    """Hit rate (hits / eligible), coverage (found / eligible), precision (hits / called hard),
+    and what the memories called hard truly are."""
+    def share(part, whole):
+        return part / whole if whole else None
+
+    report = {}
+    for subset, values in counts.items():
+        report[subset] = {
+            **values,
+            "hit_rate": share(values["hits"], values["eligible"]),
+            "coverage": share(values["found"], values["eligible"]),
+            "precision": share(values["hits"], values["called_hard"]),
+            **{
+                f"share_called_hard_truly_{name}": share(
+                    values[f"called_hard_truly_{name}"], values["called_hard"]
+                )
+                for name in TARGET_LABELS
+            },
+        }
+    return report
 
 
 def summarise_cues(counts):
@@ -164,8 +237,10 @@ def evaluate_links(model, loader, criterion, device, node_model=None):
     """Evaluate a loader: pooled loss, link scores and the cue ranking.
 
     With ``node_model`` (a trained task 1 model), the cue ranking is also done by link score
-    times the task 1 model's predicted chance that the memory at the other end is accessible,
-    reported as "cues_with_task1". The task 1 model only reads the same inputs (x, edge_index).
+    times the task 1 model's predicted chance that the memory at the other end is accessible
+    ("cues_with_task1"), and the two models are also scored together, end to end: task 1 says
+    which memories are hard and task 2 suggests their cue ("end_to_end"). The task 1 model only
+    reads the same inputs (x, edge_index).
     """
     model.eval()
     if node_model is not None:
@@ -176,6 +251,7 @@ def evaluate_links(model, loader, criterion, device, node_model=None):
     counts_with_task1 = {
         subset: {"hard": 0, "with_valid_cue": 0, "hits": 0} for subset in CUE_SUBSETS
     }
+    counts_end_to_end = None
 
     for batch in loader:
         batch = batch.to(device)
@@ -190,12 +266,21 @@ def evaluate_links(model, loader, criterion, device, node_model=None):
                    batch.revealed)
         _add_counts(counts, cue_hits(probabilities, *targets))
         if node_model is not None:
-            accessible = torch.softmax(node_model(batch.x, batch.edge_index), dim=-1)[
-                :, TARGET_TO_ID["accessible"]
-            ]
+            node_probabilities = torch.softmax(node_model(batch.x, batch.edge_index), dim=-1)
+            accessible = node_probabilities[:, TARGET_TO_ID["accessible"]]
             _add_counts(
                 counts_with_task1, cue_hits(probabilities, *targets, endpoint_weight=accessible)
             )
+            batch_end_to_end = end_to_end_cues(
+                probabilities,
+                *targets,
+                predicted=node_probabilities.argmax(dim=-1),
+                endpoint_weight=accessible,
+            )
+            if counts_end_to_end is None:
+                counts_end_to_end = batch_end_to_end
+            else:
+                _add_counts(counts_end_to_end, batch_end_to_end)
 
     n_links = sum(part.numel() for part in parts["working"])
     if n_links == 0:
@@ -211,6 +296,7 @@ def evaluate_links(model, loader, criterion, device, node_model=None):
     }
     if node_model is not None:
         report["cues_with_task1"] = summarise_cues(counts_with_task1)
+        report["end_to_end"] = summarise_end_to_end(counts_end_to_end)
     return report
 
 

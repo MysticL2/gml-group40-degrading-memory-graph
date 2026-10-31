@@ -4,7 +4,9 @@ For every healthy link the model scores the chance that it still works. For ever
 memory, its top-scored link is the cue to try (hit@1). The cue is also ranked a second way: link
 score times a task 1 model's predicted chance that the memory at the other end is accessible
 ("with task 1"). That task 1 model is a GraphSAGE memory classifier trained on the same patients
-with the same settings as ``run_gcn.py --model sage``; neither model is changed by this. As for task 1, the experiment is repeated
+with the same settings as ``run_gcn.py --model sage``; neither model is changed by this.
+Finally the two are scored together, end to end, as a carer would use them: task 1 says which
+memories are hard, and task 2 suggests the cue for each of them. As for task 1, the experiment is repeated
 over several seed blocks of patients, reported as mean +/- standard deviation over the blocks,
 and one row per block is appended to ``results/task_b.csv``.
 
@@ -65,6 +67,12 @@ RESULT_COLUMNS = (
         for metric in ("hit_at_1", "share_with_valid_cue", "hard")
     ),
     *(f"{subset}_hit_at_1_with_task1" for subset in CUE_SUBSETS),
+    *(
+        f"{subset}_end_to_end_{metric}"
+        for subset in CUE_SUBSETS
+        for metric in ("hit_rate", "coverage", "precision")
+    ),
+    *(f"unobserved_called_hard_truly_{name}" for name in ("accessible", "hard", "lost")),
 )
 
 
@@ -251,6 +259,16 @@ def result_row(args, block, date, commit):
         row[f"{subset}_hit_at_1_with_task1"] = (
             with_task1[subset]["hit_at_1"] if with_task1 else None
         )
+    end_to_end = pooled.get("end_to_end")
+    for subset in CUE_SUBSETS:
+        for metric in ("hit_rate", "coverage", "precision"):
+            row[f"{subset}_end_to_end_{metric}"] = (
+                end_to_end[subset][metric] if end_to_end else None
+            )
+    for name in ("accessible", "hard", "lost"):
+        row[f"unobserved_called_hard_truly_{name}"] = (
+            end_to_end["unobserved"][f"share_called_hard_truly_{name}"] if end_to_end else None
+        )
     return row
 
 
@@ -301,6 +319,20 @@ def print_report(rows):
             f"  {subset + ' hard memories':<26} hit@1 "
             f"{mean_std(f'{subset}_hit_at_1_with_task1')}"
         )
+    print("\nEnd to end (task 1 picks the hard memories, task 2 their cue):")
+    for subset in CUE_SUBSETS:
+        print(
+            f"  {subset + ' memories':<26} hit rate {mean_std(f'{subset}_end_to_end_hit_rate')}, "
+            f"coverage {mean_std(f'{subset}_end_to_end_coverage')}, "
+            f"precision {mean_std(f'{subset}_end_to_end_precision')}"
+        )
+    print(
+        "  unobserved memories called hard are truly: "
+        + ", ".join(
+            f"{name} {mean_std(f'unobserved_called_hard_truly_{name}')}"
+            for name in ("accessible", "hard", "lost")
+        )
+    )
 
 
 def main(cli_args=None):
