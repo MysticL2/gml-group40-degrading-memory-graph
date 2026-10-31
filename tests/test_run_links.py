@@ -9,6 +9,7 @@ import unittest
 import torch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+from gcn_model import MemorySAGE
 from link_model import LinkScorer
 from run_gcn import append_rows
 from run_links import RESULT_COLUMNS, evaluate_test_links, parse_args, result_row
@@ -28,7 +29,7 @@ class RunLinksTests(unittest.TestCase):
         torch.manual_seed(0)
         testing = evaluate_test_links(
             LinkScorer(hidden_dim=8), graphs, torch.nn.BCEWithLogitsLoss(), batch_size=2,
-            device="cpu",
+            device="cpu", node_model=MemorySAGE(hidden_dim=8),
         )
         self.assertEqual(list(testing["by_severity"]), ["mild", "severe"])
         block = {
@@ -41,6 +42,7 @@ class RunLinksTests(unittest.TestCase):
         self.assertEqual((row["leak"], row["first_seed"], row["model"]), (0.6, 2000, "sage_links"))
         # medium is not among these test graphs, so it has no score
         self.assertIsNone(row["unobserved_roc_auc_medium"])
+        self.assertIsNotNone(row["all_hit_at_1_with_task1"])
 
     def test_task_2_rows_go_under_their_own_header(self):
         row = {column: 1 for column in RESULT_COLUMNS}

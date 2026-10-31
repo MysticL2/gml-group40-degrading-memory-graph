@@ -51,7 +51,8 @@ def link_metrics(probabilities, working, observed):
     }
 
 
-def cue_hits(probabilities, link_index, working, labels, hops, story_index, revealed):
+def cue_hits(probabilities, link_index, working, labels, hops, story_index, revealed,
+             endpoint_weight=None):
     """Count, for every truly hard memory, whether its top-scored link is a working cue.
 
     A hard memory's candidates are its links to memories outside its own story. The top-scored
@@ -59,7 +60,14 @@ def cue_hits(probabilities, link_index, working, labels, hops, story_index, reve
     hard and closer to an accessible memory (fewer hops), so following it leads to something the
     person can recall. A memory with no such candidate cannot be hit by any ranking: it is counted
     in "hard" but not in "with_valid_cue". Returns counts for all and for unobserved memories.
+
+    With ``endpoint_weight`` (one number per memory, for example task 1's predicted chance that
+    a memory is accessible), a candidate is ranked by its link score times the weight of the
+    memory at its other end, instead of by its link score alone.
     """
+    weight = None
+    if endpoint_weight is not None:
+        weight = torch.as_tensor(endpoint_weight).detach().cpu().tolist()
     probabilities = torch.as_tensor(probabilities).detach().cpu().tolist()
     pairs = torch.as_tensor(link_index).detach().cpu().t().tolist()
     working = torch.as_tensor(working).detach().cpu().tolist()
@@ -84,7 +92,11 @@ def cue_hits(probabilities, link_index, working, labels, hops, story_index, reve
         options = candidates[memory]
         valid = [working[number] == 1 and hops[other] < hops[memory] for number, other in options]
         # the highest score wins; with equal scores, the first link in graph order
-        best = max(range(len(options)), key=lambda k: probabilities[options[k][0]], default=None)
+        def rank(k):
+            number, other = options[k]
+            return probabilities[number] * (1.0 if weight is None else weight[other])
+
+        best = max(range(len(options)), key=rank, default=None)
         for subset in subsets:
             counts[subset]["hard"] += 1
             if any(valid):
@@ -141,13 +153,29 @@ def train_link_epoch(model, loader, optimizer, criterion, device):
     return loss_sum / link_count
 
 
+def _add_counts(total, counts):
+    for subset, values in counts.items():
+        for key, value in values.items():
+            total[subset][key] += value
+
+
 @torch.no_grad()
-def evaluate_links(model, loader, criterion, device):
-    """Evaluate a loader: pooled loss, link scores and the cue ranking."""
+def evaluate_links(model, loader, criterion, device, node_model=None):
+    """Evaluate a loader: pooled loss, link scores and the cue ranking.
+
+    With ``node_model`` (a trained task 1 model), the cue ranking is also done by link score
+    times the task 1 model's predicted chance that the memory at the other end is accessible,
+    reported as "cues_with_task1". The task 1 model only reads the same inputs (x, edge_index).
+    """
     model.eval()
+    if node_model is not None:
+        node_model.eval()
     loss_sum = 0.0
     parts = defaultdict(list)
     counts = {subset: {"hard": 0, "with_valid_cue": 0, "hits": 0} for subset in CUE_SUBSETS}
+    counts_with_task1 = {
+        subset: {"hard": 0, "with_valid_cue": 0, "hits": 0} for subset in CUE_SUBSETS
+    }
 
     for batch in loader:
         batch = batch.to(device)
@@ -158,23 +186,21 @@ def evaluate_links(model, loader, criterion, device):
         parts["working"].append(batch.link_y.cpu())
         parts["observed"].append(batch.link_observed.cpu())
 
-        batch_counts = cue_hits(
-            probabilities,
-            batch.link_index,
-            batch.link_y,
-            batch.y,
-            batch.hops,
-            batch.story_index,
-            batch.revealed,
-        )
-        for subset, values in batch_counts.items():
-            for key, value in values.items():
-                counts[subset][key] += value
+        targets = (batch.link_index, batch.link_y, batch.y, batch.hops, batch.story_index,
+                   batch.revealed)
+        _add_counts(counts, cue_hits(probabilities, *targets))
+        if node_model is not None:
+            accessible = torch.softmax(node_model(batch.x, batch.edge_index), dim=-1)[
+                :, TARGET_TO_ID["accessible"]
+            ]
+            _add_counts(
+                counts_with_task1, cue_hits(probabilities, *targets, endpoint_weight=accessible)
+            )
 
     n_links = sum(part.numel() for part in parts["working"])
     if n_links == 0:
         raise ValueError("evaluation loader produced no links")
-    return {
+    report = {
         "loss": loss_sum / n_links,
         "metrics": link_metrics(
             torch.cat(parts["probabilities"]),
@@ -183,6 +209,9 @@ def evaluate_links(model, loader, criterion, device):
         ),
         "cues": summarise_cues(counts),
     }
+    if node_model is not None:
+        report["cues_with_task1"] = summarise_cues(counts_with_task1)
+    return report
 
 
 def primary_link_score(report):

@@ -29,12 +29,14 @@ We work on **one person: Calvin** (conversation 50 in LoCoMo, 136 memories).
 
 | The model sees | The model never sees |
 |---|---|
-| The healthy map (memories and links) | The damaged map |
-| What each memory says, its type, when it was said | Which memories are erased or weak |
-| Which memories belong to one important episode, and in how many sessions it is told | Which links broke |
+| The healthy map (memories and links, with their types and weights) | The damaged map |
+| What each memory says, its type, when it was said | Any memory's damage |
+| Whether a memory is part of a much-retold story, and in how many sessions it is told (not which memories tell the same story) | Which links broke |
 | Recall tries for 1 in 5 memories, only ones with a dataset question (for example "3 of 5 came back, 1 only with a cue") | The true label of any memory or link |
 
 Both maps are used, in different jobs. The **healthy** map is the model's input. The **damaged** map is the answer key it learns from and is graded on. If the model saw the damaged map, it could read the answer off it ("no links left, so lost") without learning anything.
+
+Short answers to the questions that come up most are in [Common questions](#common-questions).
 
 ---
 
@@ -399,10 +401,18 @@ For every **truly** hard-to-reach memory of a test patient, take its links to me
 
 In other words, following that cue leads back to something the person can recall. Any such cue counts, not only the one the simulator picked. A memory with no working cue among its own links can't be hit by any ranking, so it is left out of hit@1 (only 0.4% at leak 0.3). Measured on the true hard memories, so it scores the link model on its own, not task 1's mistakes.
 
+hit@1 is a report card only: it is never used in training, and validation stops on ROC-AUC, not on hit@1.
+
+**Two ways to rank the candidates:**
+1. **By link score alone:** the link model's chance that the link works.
+2. **With task 1:** link score × task 1's predicted chance that the memory at the other end is accessible. The link model only learns "does the link work?", but a good cue also has to lead to something the person can recall, and that is exactly what task 1 predicts. If the two are roughly independent, the chance that both hold is their product.
+
+For the second way, `run_links.py` trains a task 1 GraphSAGE model on the same training and validation patients, with the same settings and seed as `run_gcn.py --model sage` (checked: the weights come out identical in all 5 blocks). It only uses task 1's **predictions**, never the true labels. Neither model is changed: the product is a fixed formula applied after training, chosen in advance and not tuned on test patients.
+
 ### How to run it
 
 ```bash
-python src/run_links.py                    # leak 0.3, 5 blocks (about 2 minutes)
+python src/run_links.py                    # leak 0.3, 5 blocks (about 3–4 minutes)
 python src/run_links.py --leak 0.6
 python src/run_links.py --random-damage    # the random-damage control
 ```
@@ -417,20 +427,100 @@ It prints every block and the mean ± std of every score, and appends one row pe
 | ROC-AUC, unobserved links, per severity (mild / medium / severe) | 0.95 / 0.94 / 0.95 | 0.97 / 0.96 / 0.96 | 0.55 / 0.57 / 0.59 |
 | AP, unobserved links (share working) | 0.971 (0.65) | 0.982 (0.67) | 0.681 (0.53) |
 | ROC-AUC, observed links | 0.977 | 0.987 | 0.874 |
-| **hit@1, all true hard memories** | **0.865 ± 0.012** | **0.848 ± 0.024** | 0.668 ± 0.022 |
-| hit@1, unobserved hard memories | 0.859 | 0.837 | 0.664 |
+| hit@1 by link score alone, all true hard memories | 0.865 ± 0.012 | 0.848 ± 0.024 | 0.668 ± 0.022 |
+| hit@1 by link score alone, unobserved hard memories | 0.859 | 0.837 | 0.664 |
+| **hit@1 with task 1, all true hard memories** | **0.917 ± 0.011** | **0.924 ± 0.009** | 0.687 ± 0.014 |
+| hit@1 with task 1, unobserved hard memories | 0.917 | 0.923 | 0.680 |
 
 The share of working links per severity matches the simulator: 85 / 69 / 42% (mild / medium / severe) at leak 0.3.
 
 **What this shows:**
 - **Telling working links from broken ones is easy here** (ROC-AUC 0.95). That is mostly by construction: a link breaks when its two memories are damaged, and damage follows age, which the model sees. A link touching an erased memory is always broken.
 - **No sign of a leak.** On random damage, the within-severity ROC-AUC drops to 0.55–0.59, close to guessing. The pooled 0.68 is higher because the model can still tell how severe a patient is from the tries, and severe patients have more broken links.
-- **The top-ranked link is a working cue for about 6 in 7 hard memories** (hit@1 0.87).
-- **hit@1 is a bit lower at leak 0.6 even though the scores are better.** The model ranks links only by "does it still work?". When damage spreads more, more of a hard memory's working links lead to other hard memories, which don't count as a cue. Example (patient 40, medium): memory 30's top link (score 0.98) works but leads to hard memory 31, while three links to accessible memories scored 0.92–0.96.
+- **By link score alone, the top-ranked link is a working cue for about 6 in 7 hard memories** (hit@1 0.87). For scale, on block 0's test patients (a one-off check, not in the results file): a random link hits 0.43, the busiest neighbour 0.58, and the carer's strongest healthy link 0.49.
+- **By link score alone, hit@1 is a bit lower at leak 0.6 even though the link scores are better.** The link model ranks links only by "does it still work?". When damage spreads more, more of a hard memory's working links lead to other hard memories, which don't count as a cue. 70% of its misses are like this. Example (patient 40, medium): memory 30's top link (score 0.98) works but leads to hard memory 31, while three links to accessible memories scored 0.92–0.96.
+- **Adding task 1 fixes most of that:** hit@1 rises to **0.92** at both leaks (+0.05 at leak 0.3, +0.08 at leak 0.6), and now leak 0.6 is no longer lower. For memory 30: link to 31 is 0.98 × 0.75 = 0.73, link to 23 is 0.96 × 1.00 = 0.96, so 23 (accessible) is now picked. On random damage it barely helps (0.67 → 0.69), as expected, since task 1 itself is weak there.
 
 **What this does not show yet:**
 - **Whether 0.87 is good.** Most hard memories have several working cues, so even a simple pick may score well. That needs the comparison picks (a random link, the busiest neighbour, the carer's strongest healthy link), planned for the baselines phase.
-- **Whether a better ranking helps:** ranking by "the link works **and** the other end is accessible" (combining task 2's score with task 1's prediction), and the end-to-end version, where task 1 also has to find the hard memories first.
+- **The end-to-end version,** where task 1 also has to find the hard memories first. Here hit@1 is still measured on the truly hard memories.
+- **Whether a learned combination does better** than the fixed product, for example feeding task 1's predictions into the link model, or training with a ranking loss.
+
+---
+
+## Common questions
+
+Short answers to questions that came up while going through the code. Numbers are Calvin's.
+
+### What the model gets
+
+**Does the model see a memory's damage?** No, in neither task. It sees the 5 tries of the 27 asked memories. The tries are random draws made from the damage, so they are a noisy view of it.
+
+**Which memories are asked about?** 27 per patient (20% of 136), drawn at random from the 62 memories with a dataset question. Each patient gets a different 27, and a patient keeps the same 27 at every severity. The other 74 memories are never asked.
+
+**Who does the asking?** The simulator, when it makes the patient. The model only reads the results, as the last 4 numbers of each memory's row (free, cued, no recall, asked flag; all 0 if not asked).
+
+**How is one try made?**
+1. If the memory is erased, the try is no recall.
+2. Otherwise, the first roll is free recall. Its chance falls from about 100% to 0% as damage passes 0.4.
+3. If that fails, the second roll is cued recall. Its chance is the chance that the carer's hint works.
+4. If that fails too, the try is no recall.
+
+Example (patient 0, medium): memory 53 has damage 0.515, so each try is free 9%, cued 39%, none 52%. Its 5 tries came back free, cued, none, none, none.
+
+**Aren't the tries just the answer?** Nearly, for the asked memories: a rule on the tries alone is right for 84–91% of them. That is why scores are reported separately for unobserved memories. The other 109 memories have no tries at all.
+
+**Does the model see which memories tell the same story?** No. It sees `retold` (part of a story told in 3+ sessions) and `mentions`, not which memories go together. The grouping (shared fate) is only used inside the simulator.
+
+### Training, validation and test
+
+**What are 90 / 30 / 30?** 30 / 10 / 10 simulated patients, each at mild, medium and severe. A patient's three severities stay in one split, because they are the same patient at a later stage.
+
+**Are the true labels ever an input?** No. The true memory states and link states are only used to compute the loss on training patients, and to grade on validation and test patients.
+
+**What is validation for?** After each training round, the model is scored on the validation patients without learning from them. The best version is kept, and training stops after 30 rounds without improvement. Test patients are used once, at the end.
+
+**Is 30 training patients enough? Does it overfit?** This was measured with the GCN, before the carer-hint change. Train, validation and test scores were within 0.02 of each other, and the score barely improved after about 10 training patients. Every patient shares Calvin's map, so most of what can be learned is learned quickly.
+
+**What is a seed block?** One full repeat of the experiment with 50 new patients (0–49, 1000–1049, …). Results are the mean ± std over 5 blocks.
+
+### Settings and controls
+
+**What is leak?** How strongly damage spreads along links (rule 3). In each of 5 rounds, a memory takes in a share (leak) of its neighbours' average damage. 0.3 is the default, and results are also reported at 0.6. Leak is not chosen because a model wins at it.
+
+**What does the random-damage control show?** It uses the same damage values, shuffled onto random memories, so age and links say nothing. A model that learned the real patterns should drop to near chance there. If it still scored well, something would be leaking. Both tasks drop as expected.
+
+### The models
+
+**GCN or GraphSAGE?** A GCN layer averages a memory with its neighbours, so a memory with 8 neighbours is about 1 part in 9 of the average. GraphSAGE keeps "the memory itself" and "the average of its neighbours" apart, with a separate learned weight for each, so it can trust a memory's own tries when it has them. This is not a fixed 50/50 split.
+
+**Why are task 1 and task 2 separate models?** Ground rule 4 of the plan: each task's result has to stand on its own.
+
+### Task 2
+
+**Link weight, strength, label: what is what?**
+
+| | Meaning | Changes per patient? |
+|---|---|---|
+| link weight | how strongly two memories are associated on the healthy map | no |
+| link strength | weight × (1 − damage of one end) × (1 − damage of the other) | yes (hidden) |
+| link label | working if strength ≥ 0.2 and neither end is erased, otherwise broken | yes (the training answer) |
+
+The model gets 6 numbers per link (which types it has and their weights), not the simulator's combined weight.
+
+**How are the link labels used in training?** For each of the 540 links, the model's score (0 to 1) is compared with the label (1 or 0) with binary cross-entropy. A confident right answer costs almost nothing, and a confident wrong one costs a lot: a broken link scored 0.99 costs about 5.
+
+**What is an "observed link"?** A link with at least one asked end. It is not an input. It is only used to report scores separately, like observed memories in task 1.
+
+**Do the tries give the links away?** Partly, near asked memories. 95% of the links of a memory that came back 5 of 5 still work, and 3% of the links of a memory that never came back. But a link also depends on its other end and its weight, so the tries are not the whole answer.
+
+**There are two kinds of "hint".**
+- **The carer's hint** is part of how the simulator makes the tries. It is always the memory with the strongest healthy link.
+- **The cue** is task 2's output: the top-ranked link of a hard memory, judged by hit@1.
+
+**Is hit@1 used in training?** No. It is a report card on test patients. It is not compared with the simulator's own cue: any working link that leads to an accessible memory, or to a hard memory one step closer to one, counts.
+
+**Why multiply by task 1's prediction?** The link model only learns "does the link work?". A good cue must also lead to a memory the person can recall, and that is what task 1 predicts. Multiplying the two is a fixed formula applied after training; no model learns it.
 
 ---
 
@@ -486,5 +576,5 @@ python -m unittest discover tests
 | 2 | Small tuning on the validation patients (hidden size, dropout, learning rate) | `src/run_gcn.py` |
 | 3 | Ablations: without the text, without the tries, without each link type | `src/run_gcn.py` |
 | 4 | R-GCN (one weight per link type), and a simulator setting where some link types break more easily | `src/gcn_model.py`, `src/simulator.py` |
-| 5 | Task 2 next steps: comparison picks for hit@1 (random link, busiest neighbour, carer's strongest healthy link) and the plan's link baselines; ranking cues by "works and leads somewhere accessible"; the end-to-end version with task 1 | `src/run_links.py` |
+| 5 | Task 2 next steps: comparison picks for hit@1 (random link, busiest neighbour, carer's strongest healthy link) in the results file, and the plan's link baselines; the end-to-end version with task 1 | `src/run_links.py` |
 | 6 | Explainability (GNNExplainer), after the simulator records why each memory got its label | — |

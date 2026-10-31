@@ -1,7 +1,10 @@
 """Train and evaluate the task 2 link scorer on simulated damage to Calvin's memory graph.
 
 For every healthy link the model scores the chance that it still works. For every truly hard
-memory, its top-scored link is the cue to try (hit@1). As for task 1, the experiment is repeated
+memory, its top-scored link is the cue to try (hit@1). The cue is also ranked a second way: link
+score times a task 1 model's predicted chance that the memory at the other end is accessible
+("with task 1"). That task 1 model is a GraphSAGE memory classifier trained on the same patients
+with the same settings as ``run_gcn.py --model sage``; neither model is changed by this. As for task 1, the experiment is repeated
 over several seed blocks of patients, reported as mean +/- standard deviation over the blocks,
 and one row per block is appended to ``results/task_b.csv``.
 
@@ -19,7 +22,8 @@ from pathlib import Path
 import torch
 from torch_geometric.loader import DataLoader
 
-from gcn_train import TrainingConfig, set_random_seed
+from gcn_model import MemorySAGE
+from gcn_train import TrainingConfig, fit, set_random_seed
 from link_data import NUM_LINK_FEATURES, make_link_splits
 from link_model import LinkScorer
 from link_train import (
@@ -60,6 +64,7 @@ RESULT_COLUMNS = (
         for subset in CUE_SUBSETS
         for metric in ("hit_at_1", "share_with_valid_cue", "hard")
     ),
+    *(f"{subset}_hit_at_1_with_task1" for subset in CUE_SUBSETS),
 )
 
 
@@ -110,14 +115,14 @@ def parse_args(args=None):
     return parser.parse_args(args)
 
 
-def evaluate_test_links(model, graphs, criterion, batch_size, device):
+def evaluate_test_links(model, graphs, criterion, batch_size, device, node_model=None):
     """Evaluate the untouched test set pooled and per severity."""
     if not graphs:
         raise ValueError("at least one test graph is required")
 
     def pooled(selection):
         loader = DataLoader(selection, batch_size=batch_size, shuffle=False)
-        return evaluate_links(model, loader, criterion, torch.device(device))
+        return evaluate_links(model, loader, criterion, torch.device(device), node_model)
 
     severities = list(dict.fromkeys(getattr(graph, "severity", None) for graph in graphs))
     return {
@@ -166,12 +171,32 @@ def run_block(graph, args, first_seed, device, output_dir):
         device=device,
     )
 
+    # The task 1 model for ranking cues: trained on the same train and validation patients, with
+    # the same settings and seed as run_gcn.py --model sage, so it is the same model.
+    set_random_seed(args.model_seed)
+    node_model = MemorySAGE(
+        input_dim=NUM_NODE_FEATURES, hidden_dim=args.hidden_dim, dropout=args.dropout
+    )
+    node_training = fit(
+        node_model,
+        datasets["train"],
+        datasets["val"],
+        output_dir / "task1_model.pt",
+        config=config,
+        device=device,
+    )
+
     # Test labels are first used here, after training and checkpoint selection.
     criterion = torch.nn.BCEWithLogitsLoss(
         pos_weight=link_pos_weight(datasets["train"]).to(device)
     )
     testing = evaluate_test_links(
-        model, datasets["test"], criterion, batch_size=args.batch_size, device=device
+        model,
+        datasets["test"],
+        criterion,
+        batch_size=args.batch_size,
+        device=device,
+        node_model=node_model,
     )
     return {
         "first_seed": first_seed,
@@ -183,6 +208,10 @@ def run_block(graph, args, first_seed, device, output_dir):
             for name, items in datasets.items()
         },
         "training": training,
+        "task1_training": {
+            key: node_training[key]
+            for key in ("best_epoch", "best_validation_score", "epochs_ran")
+        },
         "test": testing,
     }
 
@@ -217,6 +246,11 @@ def result_row(args, block, date, commit):
     for subset in CUE_SUBSETS:
         for metric in ("hit_at_1", "share_with_valid_cue", "hard"):
             row[f"{subset}_{metric}"] = pooled["cues"][subset][metric]
+    with_task1 = pooled.get("cues_with_task1")
+    for subset in CUE_SUBSETS:
+        row[f"{subset}_hit_at_1_with_task1"] = (
+            with_task1[subset]["hit_at_1"] if with_task1 else None
+        )
     return row
 
 
@@ -260,6 +294,12 @@ def print_report(rows):
             f"  {subset + ' hard memories':<26} hit@1 {mean_std(f'{subset}_hit_at_1')}, "
             f"share with a valid cue {mean_std(f'{subset}_share_with_valid_cue')}, "
             f"memories per block {mean_std(f'{subset}_hard')}"
+        )
+    print("Cue ranking by link score x task 1's P(other end accessible):")
+    for subset in CUE_SUBSETS:
+        print(
+            f"  {subset + ' hard memories':<26} hit@1 "
+            f"{mean_std(f'{subset}_hit_at_1_with_task1')}"
         )
 
 

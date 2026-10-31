@@ -163,10 +163,12 @@ full metrics go to `outputs/gcn/<damage>_leak<leak>/block<seed>/` (not committed
 **10. Train and evaluate the link scorer (task 2)**
 
 A separate model scores how likely each healthy link still works, and for every truly hard-to-reach
-memory its top-scored link is the cue to try (hit@1). Same patients, seed blocks and options as step 9.
+memory its top-scored link is the cue to try (hit@1). The cue is ranked twice: by link score alone,
+and by link score × a task 1 model's predicted chance that the other end is accessible. Same
+patients, seed blocks and options as step 9.
 
 ```bash
-python src/run_links.py                   # leak 0.3, 5 blocks, about 2 minutes
+python src/run_links.py                   # leak 0.3, 5 blocks, about 3-4 minutes
 python src/run_links.py --leak 0.6
 python src/run_links.py --random-damage
 ```

@@ -7,12 +7,15 @@ import unittest
 
 import torch
 from torch_geometric.data import Data
+from torch_geometric.loader import DataLoader
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from gcn_train import TrainingConfig
 from link_model import LinkScorer
+from gcn_model import MemorySAGE
 from link_train import (
     cue_hits,
+    evaluate_links,
     fit_links,
     link_metrics,
     link_pos_weight,
@@ -60,7 +63,7 @@ class CueRankingTests(unittest.TestCase):
             (0, 5, 1, 0.50),
             (3, 7, 1, 0.70),   # 7: only a lost neighbour, no valid cue; same for 6
         ]
-        self.counts = cue_hits(
+        self.inputs = dict(
             probabilities=torch.tensor([score for *_, score in links]),
             link_index=torch.tensor([[a for a, *_ in links], [b for _, b, *_ in links]]),
             working=torch.tensor([float(works) for _, _, works, _ in links]),
@@ -70,12 +73,21 @@ class CueRankingTests(unittest.TestCase):
             # memory 1 was asked about
             revealed=torch.tensor([False, True, False, False, False, False, False, False]),
         )
+        self.counts = cue_hits(**self.inputs)
 
     def test_hits_misses_and_memories_without_a_cue(self):
         self.assertEqual(self.counts["all"], {"hard": 6, "with_valid_cue": 4, "hits": 2})
 
     def test_asked_memories_are_left_out_of_the_unobserved_count(self):
         self.assertEqual(self.counts["unobserved"], {"hard": 5, "with_valid_cue": 3, "hits": 1})
+
+    def test_task1_weights_steer_the_pick_away_from_unrecallable_memories(self):
+        # a stand-in for task 1's P(accessible): 1 for accessible 0, 0 for lost 3, 0.5 for the rest.
+        # Memory 4's top link (0.8) leads to lost 3, so 0.8 x 0 loses to its link to 0 (0.2 x 1)
+        weights = torch.tensor([1.0, 0.5, 0.5, 0.0, 0.5, 0.5, 0.5, 0.5])
+        counts = cue_hits(**self.inputs, endpoint_weight=weights)
+        self.assertEqual(counts["all"], {"hard": 6, "with_valid_cue": 4, "hits": 3})
+        self.assertEqual(counts["unobserved"], {"hard": 5, "with_valid_cue": 3, "hits": 2})
 
     def test_hit_at_1_is_out_of_memories_that_have_a_valid_cue(self):
         report = summarise_cues(self.counts)
@@ -117,6 +129,18 @@ class LinkTrainingTests(unittest.TestCase):
         self.assertFalse(model.training)
         for name, value in model.state_dict().items():
             self.assertTrue(torch.equal(value, checkpoint["model_state_dict"][name]))
+
+    def test_evaluation_ranks_cues_with_a_task1_model_when_given_one(self):
+        loader = DataLoader([tiny_graph(0), tiny_graph(1)], batch_size=2)
+        criterion = torch.nn.BCEWithLogitsLoss()
+        torch.manual_seed(0)
+        alone = evaluate_links(LinkScorer(hidden_dim=8), loader, criterion, "cpu")
+        torch.manual_seed(0)
+        both = evaluate_links(LinkScorer(hidden_dim=8), loader, criterion, "cpu",
+                              node_model=MemorySAGE(hidden_dim=8))
+        self.assertNotIn("cues_with_task1", alone)
+        self.assertEqual(both["cues"], alone["cues"])
+        self.assertEqual(both["cues_with_task1"]["all"]["hard"], alone["cues"]["all"]["hard"])
 
     def test_empty_splits_are_rejected(self):
         with tempfile.TemporaryDirectory() as folder, self.assertRaises(ValueError):
