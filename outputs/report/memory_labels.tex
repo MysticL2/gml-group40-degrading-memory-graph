@@ -1,0 +1,25 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Task 1, macro F1 on the memories that were not asked, on the test patients, mean with std over 5 seed blocks as subscript. Recall hard is the share of hard to reach memories found, at leak 0.3.}
+\label{tab:memory-labels}
+\begin{tabular}{lcccc}
+\toprule
+Model & Leak 0.3 & Recall hard & Leak 0.6 & Random damage \\
+\midrule
+Majority label & 0.220$_{\pm.004}$ & 0.000$_{\pm.000}$ & 0.218$_{\pm.006}$ & 0.220$_{\pm.003}$ \\
+Recency & 0.512$_{\pm.006}$ & 0.409$_{\pm.021}$ & 0.488$_{\pm.011}$ & 0.335$_{\pm.020}$ \\
+Degree & 0.455$_{\pm.004}$ & 0.460$_{\pm.008}$ & 0.461$_{\pm.005}$ & 0.349$_{\pm.007}$ \\
+Lookup & 0.644$_{\pm.007}$ & 0.382$_{\pm.029}$ & 0.665$_{\pm.011}$ & 0.246$_{\pm.011}$ \\
+Label propagation & 0.503$_{\pm.009}$ & 0.207$_{\pm.030}$ & 0.543$_{\pm.011}$ & 0.389$_{\pm.011}$ \\
+Logistic regression & 0.660$_{\pm.008}$ & 0.566$_{\pm.031}$ & 0.678$_{\pm.007}$ & 0.341$_{\pm.004}$ \\
+Random forest & 0.660$_{\pm.009}$ & 0.570$_{\pm.039}$ & 0.679$_{\pm.007}$ & 0.343$_{\pm.003}$ \\
+GraphSAGE without links & 0.662$_{\pm.010}$ & 0.560$_{\pm.026}$ & 0.679$_{\pm.007}$ & 0.352$_{\pm.008}$ \\
+Logistic regression + neighbours & 0.709$_{\pm.005}$ & 0.602$_{\pm.039}$ & 0.733$_{\pm.006}$ & 0.373$_{\pm.005}$ \\
+\midrule
+GCN & 0.692$_{\pm.004}$ & 0.569$_{\pm.041}$ & 0.740$_{\pm.011}$ & \textbf{0.417}$_{\pm.014}$ \\
+GraphSAGE & \textbf{0.745}$_{\pm.014}$ & \textbf{0.661}$_{\pm.043}$ & \textbf{0.779}$_{\pm.012}$ & 0.408$_{\pm.018}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
