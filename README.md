@@ -161,9 +161,14 @@ The default model is the GCN; GraphSAGE (`--model sage`) is the better one. Each
 row per block to `results/task_a.csv` (commit this file). Checkpoints and full metrics go to
 `outputs/gcn/<model>_<damage>_leak<leak>/block<seed>/` (not committed).
 
-The settings are not tuned yet. Tuning is handed over to the baselines work; see "Hand-over:
-tuning" in [IMPLEMENTATION.md](IMPLEMENTATION.md). `python src/tune_gcn.py` is a starting point
-(validation patients only).
+Both models are tuned on the validation patients with `python src/tune_gcn.py --model sage` and
+`--model gcn`, 16 settings each, written to `results/tuning_task1.csv`. GraphSAGE uses hidden 128,
+dropout 0.2, learning rate 3e-3 and weight decay 5e-4. The GCN uses the same but with hidden 64.
+
+```sh
+python src/run_gcn.py --model sage --hidden-dim 128 --dropout 0.2 --learning-rate 3e-3
+python src/run_gcn.py --model gcn --dropout 0.2 --learning-rate 3e-3
+```
 
 **10. Train and evaluate the link scorer (task 2)**
 
@@ -181,6 +186,35 @@ python src/run_links.py --random-damage
 
 Each run appends one row per block to `results/task_b.csv` (commit this file). Checkpoints go to
 `outputs/links/` (not committed).
+
+The link scorer is tuned the same way with `python src/tune_links.py`, written to
+`results/tuning_task2.csv`. It uses hidden 128 and dropout 0.2.
+
+```sh
+python src/run_links.py --hidden-dim 128 --dropout 0.2
+```
+
+**11. Baselines and the report tables**
+
+The baselines get the same patients, inputs and scores as the graph models, and the same tuning
+budget of 16 settings on the validation patients.
+
+```sh
+python analysis/experiments.py tune
+python analysis/experiments.py test
+python analysis/experiments.py test --leak 0.6
+python analysis/experiments.py test --random-damage
+python analysis/experiments.py tune --links
+python analysis/experiments.py test --links
+python analysis/report_results.py
+```
+
+- `tune` scores every setting of the task 1 baselines on the validation patients and prints the best
+  ones, which go into `SETTINGS` in `src/baselines_task1.py`.
+- `test` scores the task 1 baselines on the test patients and adds them to `results/task_a.csv`.
+- `--leak 0.6` and `--random-damage` do the same at the stronger leak and with random damage.
+- `--links` does all of this for the task 2 baselines, written to `results/task_b.csv`.
+- `report_results.py` makes the tables and figures for the report in `outputs/report/`.
 
 ## Code overview
 | File | What it does |
@@ -200,16 +234,20 @@ Each run appends one row per block to `results/task_b.csv` (commit this file). C
 | `src/gcn_train.py` | Weighted training, validation, early stopping and checkpointing |
 | `src/gcn_metrics.py` | Classification metrics for all, observed and unobserved memories |
 | `src/run_gcn.py` | Task 1: the complete experiment (5 seed blocks, any leak, random control), written to `results/task_a.csv` |
-| `src/tune_gcn.py` | Tunes the task 1 model on validation patients only (a starting point; not run in full yet) |
+| `src/tune_gcn.py` | Tunes the task 1 model on validation patients only |
+| `src/tune_links.py` | Tunes the task 2 link scorer on validation patients only |
 | `src/link_data.py` | Task 2: adds the healthy link features and the working/broken targets to each simulated patient |
 | `src/link_model.py` | Task 2: the link scorer (its own GraphSAGE layers + a small network per link) |
 | `src/link_train.py` | Task 2: training, ROC-AUC and AP, and the cue ranking (hit@1) |
 | `src/run_links.py` | Task 2: the complete link-scorer experiment, written to `results/task_b.csv` |
+| `src/baselines_task1.py` | The task 1 baselines, from the most common label up to logistic regression with the neighbours' features |
+| `src/baselines_task2.py` | The task 2 baselines, from a random link up to logistic regression on the link features |
 | `tests/test_terms.py` | Tests for the term links |
 | `tests/test_simulator.py` | Tests for the simulator |
 | `tests/test_adapter.py` | Tests that a frozen graph loads back identical, in the same order |
 | `tests/test_gcn_*.py`, `tests/test_run_gcn.py`, `tests/test_tune_gcn.py` | Tests for the task 1 inputs (including leakage checks), models, training, scores, runner and tuning |
 | `tests/test_link_*.py`, `tests/test_run_links.py` | Tests for the task 2 inputs, model, scores, cue ranking and runner |
+| `tests/test_baselines.py` | Tests for the baselines of both tasks |
 | `analysis/term_report.py` | Numbers about the term links for all 20 people. Changes nothing in the graph |
 | `analysis/term_options.py` | Compares the link rules we tried, for one person. Changes nothing in the graph |
 | `analysis/label_spread.py` | How evenly each person's memories are spread over the 4 route labels |
@@ -219,8 +257,12 @@ Each run appends one row per block to `results/task_b.csv` (commit this file). C
 | `analysis/damage_pictures.py` | Pictures of Calvin's graph when healthy and after each severity of damage. Changes nothing in the graph |
 | `analysis/damage_stats.py` | Prints what the simulator does to Calvin's graph as a table. Changes nothing in the graph |
 | `analysis/compare_settings.py` | Checks that simulator settings keep the order from the literature (old important < old normal < newer important < newer normal memories lost) |
+| `analysis/experiments.py` | Tunes the baselines of both tasks on the validation patients and tests them like `run_gcn.py` and `run_links.py`, written to `results/` |
+| `analysis/report_results.py` | Makes the result tables and figures for the report in `outputs/report/` |
 | `outputs/frozen/conv-50_Calvin/` | Calvin's frozen graph (`nodes.csv`, `edges.csv`, `embeddings.npy`), what the models load |
 | `results/task_a.csv`, `results/task_b.csv` | One row per (model, seed block, setting) for task 1 and task 2 |
+| `results/tuning_*.csv` | One row per (setting, seed block) of every tuning run, scored on validation patients |
+| `outputs/report/` | The result tables (`.tex`) and figures (`.pdf`) for the report, and both tables in markdown |
 | `IMPLEMENTATION.md` | What is built so far and how it works, with the latest results |
 | `docs/DECISIONS.md` | What we decided and what is still open |
 | `docs/CODE_WALKTHROUGH.md` | Every data and simulator file, function by function (26 Oct) |

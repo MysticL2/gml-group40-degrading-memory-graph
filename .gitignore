@@ -245,3 +245,6 @@ CLAUDE.md
 docs/
 # link scorer checkpoints and per-run metrics (results/task_b.csv is the summary to commit)
 outputs/links/
+
+# baseline checkpoints (results/task_a.csv is the summary to commit)
+outputs/baselines/

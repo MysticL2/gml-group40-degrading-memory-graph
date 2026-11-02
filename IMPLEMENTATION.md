@@ -311,7 +311,7 @@ Both have two graph layers, so a memory hears from memories up to two links away
 - **Loss:** cross-entropy, weighted by how rare each label is in the training patients (accessible 0.66, hard 1.28, lost 1.42), so the model can't do well by only saying "accessible".
 - **Stopping:** after every round over the training patients, the model is scored on the validation patients (macro-F1 on unobserved memories). The best version is kept, and training stops after 30 rounds without improvement. Test patients are never used for this.
 - **Same seed, same result:** the random seed is set before the model is built.
-- **Not tuned yet:** hidden size 64, dropout 0.5, learning rate 0.001 and weight decay 0.0005 are defaults. Tuning is handed over to the baselines work; see "Hand-over: tuning" below.
+- **Tuned:** on the validation patients, see "Tuning" below. The defaults are hidden size 64, dropout 0.5, learning rate 0.001 and weight decay 0.0005.
 - **Severity is not given to the model.** It has to work it out from the tries.
 
 ### Scores
@@ -363,7 +363,7 @@ GraphSAGE confusion matrix (unobserved, leak 0.3, summed over 5 blocks; rows = t
 - On asked memories, GraphSAGE (accuracy 0.90) now beats simply counting their tries (about 0.88).
 - The validation patients prefer GraphSAGE by the same margin (0.744 vs 0.681 at leak 0.3), so it wasn't picked by looking at the test patients.
 
-**What this does not show yet:** how much of the score comes from the **links** rather than from each memory's own age and text. That needs the same model with the links removed, and the simple baselines (next steps).
+**How much of the score comes from the links:** GraphSAGE with every link removed gets 0.662 at leak 0.3, against 0.745 for tuned GraphSAGE with them. The best baseline, logistic regression on a memory's own features and the mean of its neighbours', gets 0.709. All baselines are in `src/baselines_task1.py`, the tables and figures in `outputs/report/`.
 
 ---
 
@@ -461,40 +461,39 @@ The share of working links per severity matches the simulator: 85 / 69 / 42% (mi
 - **So the weak link is task 1's hard-to-reach class, not the cue.** Improving task 1's recall and precision on hard is what would raise the end-to-end score.
 
 **What this does not show yet:**
-- **Whether 0.87 is good.** Most hard memories have several working cues, so even a simple pick may score well. That needs the comparison picks (a random link, the busiest neighbour, the carer's strongest healthy link), planned for the baselines phase.
+- **Whether 0.87 is good.** Most hard memories have several working cues, so even a simple pick scores well. At leak 0.3 a random link gets hit@1 0.44, the carer's strongest healthy link 0.48, the busiest neighbour 0.57, and logistic regression on the link features 0.85. All are in `src/baselines_task2.py`.
 - **Whether a learned combination does better** than the fixed product, for example feeding task 1's predictions into the link model, or training with a ranking loss.
 
 ---
 
-## Hand-over: tuning
+## Tuning
 
-Not done yet; it goes together with the baselines, so every model gets the same tuning effort on the same patients (CLAUDE.md §8).
-
-**The settings that exist now.** The same defaults, all command-line options, are used in both runners:
-
-| Setting | Option | Default | Notes |
-|---|---|---|---|
-| hidden size | `--hidden-dim` | 64 | numbers per memory inside the model |
-| dropout | `--dropout` | 0.5 | |
-| learning rate | `--learning-rate` | 0.001 | Adam |
-| weight decay | `--weight-decay` | 0.0005 | |
-| batch size | `--batch-size` | 5 | patients per training step |
-| max epochs / patience | `--epochs`, `--patience` | 300 / 30 | early stopping on validation |
-| model | `--model` (run_gcn only) | `gcn` | `sage` is the better one |
-| model seed | `--model-seed` | 0 | |
+Done on the `baselines` branch, so every model and every baseline gets the same tuning effort on the same patients.
 
 **Rules, so the results stay valid:**
-- **Choose on validation patients only,** by validation macro-F1 on unobserved memories for task 1 (ROC-AUC on unobserved links for task 2). Test patients are used once, for the chosen setting only.
-- **Tune at leak 0.3**, then use the chosen setting unchanged at leak 0.6 and on the random control. Say so in the report.
-- **Same budget for every rung** of the baseline ladder (the same number of settings tried, on the same seed blocks).
+- **Chosen on validation patients only,** by validation macro-F1 on unobserved memories for task 1 and ROC-AUC on unobserved links for task 2. Test patients are used once, for the chosen setting only.
+- **Tuned at leak 0.3**, then used unchanged at leak 0.6 and on the random control.
+- **Same budget for every model:** 16 settings each, on all 5 seed blocks.
 
-**`src/tune_gcn.py`, a starting point.** It tries 16 settings (hidden 64/128, dropout 0.2/0.5, learning rate 0.001/0.003, weight decay 0.0005/0.005) on all 5 seed blocks, scores them on validation patients only, and appends one row per setting and block to `results/tuning_task1.csv`. The current defaults are in its grid, so it also re-scores them. Smoke-tested on one block. The full run (80 trainings, about 30 minutes) has not been done.
+**The graph models.** `src/tune_gcn.py` (task 1) and `src/tune_links.py` (task 2) try the same 16 settings (hidden 64/128, dropout 0.2/0.5, learning rate 0.001/0.003, weight decay 0.0005/0.005) and append one row per setting and block to `results/tuning_task1.csv` and `results/tuning_task2.csv`.
+
+| Model | Hidden | Dropout | Learning rate | Weight decay | Validation score |
+|---|---|---|---|---|---|
+| GraphSAGE (task 1) | 128 | 0.2 | 0.003 | 0.0005 | macro-F1 0.751 |
+| GCN (task 1) | 64 | 0.2 | 0.003 | 0.0005 | macro-F1 0.693 |
+| Link model (task 2) | 128 | 0.2 | 0.001 | 0.0005 | ROC-AUC 0.952 |
+
+The defaults were already close: tuning changes the test scores by less than 0.01.
 
 ```bash
-python src/tune_gcn.py            # GraphSAGE, leak 0.3, 5 blocks
+python src/tune_gcn.py --model sage
+python src/tune_gcn.py --model gcn
+python src/tune_links.py
 ```
 
-**One catch when changing task 1's settings.** `run_links.py` trains its own copy of the task 1 model for the "with task 1" ranking and the end-to-end score. It currently reuses the **link model's** options (`--hidden-dim`, `--dropout`, `--learning-rate`, `--weight-decay`). That only works because both use the same defaults. If task 1 gets tuned settings, `run_links.py` needs separate task 1 options (for example `--task1-hidden-dim`), or its task 1 model will no longer match `run_gcn.py`.
+**The baselines.** `python analysis/experiments.py tune` (task 1) and `tune --links` (task 2) give every baseline with settings 16 of them; the grids and the chosen settings are in `src/baselines_task1.py` and `src/baselines_task2.py`.
+
+**One catch.** `run_links.py` trains its own copy of the task 1 GraphSAGE for the "with task 1" ranking and the end-to-end score, and it reuses the **link model's** options (`--hidden-dim`, `--dropout`, `--learning-rate`, `--weight-decay`). With the tuned link settings, that GraphSAGE uses learning rate 0.001 instead of task 1's 0.003 (validation macro-F1 0.744 instead of 0.751). Separate task 1 options in `run_links.py` (for example `--task1-learning-rate`) would fix this.
 
 ---
 
@@ -616,7 +615,7 @@ python -m unittest discover tests
 - **The term links are not rated by hand yet.** If the ratings come back bad, the map changes (freeze it again), and the numbers above will too.
 - **Hard to reach is not the smallest group** at mild and medium, and it grows with severity. In typical Alzheimer's, hints help less than that (Teichmann et al. 2017), so our simulated patients respond to hints more than real ones, and results on hard to reach are optimistic. Kept on purpose, so there are enough hard-to-reach memories to learn from.
 - **Only memories with a dataset question are ever asked about** (62 of 136). Checked: they look like the other 74 (same age, links, retold share and label mix), so this does not skew anything.
-- **The task 1 models ignore link types and weights.** The task 2 model uses them. Neither is tuned.
+- **The task 1 models ignore link types and weights.** The task 2 model uses them.
 - **Task 2 is easy by construction:** a link's state follows the damage of its two memories, which follows age. Treat its high ROC-AUC with that in mind.
 - **One person:** every patient shares Calvin's map, so the models can learn "this memory is usually lost". This shows learnability on Calvin's map, not on a new person.
 
@@ -624,9 +623,6 @@ python -m unittest discover tests
 
 | Next | What | File (planned) |
 |---|---|---|
-| 1 | Simple baselines next to the models, on the same patients: most common label, count links, features only (no links), label propagation, and GraphSAGE with the links removed. This answers how much the links add | `src/baselines.py` (a first version is on the `baselines` branch, trained inside one patient) |
-| 2 | Tuning on the validation patients, with the same effort for the models and the baselines (see "Hand-over: tuning" below) | `src/tune_gcn.py` (a first version) |
-| 3 | Ablations: without the text, without the tries, without each link type | `src/run_gcn.py` |
-| 4 | R-GCN (one weight per link type), and a simulator setting where some link types break more easily | `src/gcn_model.py`, `src/simulator.py` |
-| 5 | Task 2 next steps: comparison picks for hit@1 (random link, busiest neighbour, carer's strongest healthy link) in the results file, and the plan's link baselines | `src/run_links.py` |
-| 6 | Explainability (GNNExplainer), after the simulator records why each memory got its label | — |
+| 1 | Ablations: without the text, without the tries, without each link type | `src/run_gcn.py` |
+| 2 | R-GCN (one weight per link type), and a simulator setting where some link types break more easily | `src/gcn_model.py`, `src/simulator.py` |
+| 3 | Explainability (GNNExplainer), after the simulator records why each memory got its label | — |
