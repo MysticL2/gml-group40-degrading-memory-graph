@@ -2,7 +2,7 @@
 
 This file explains, in plain words, what the code does right now and where each part lives: the memory map, the damage simulator and the models. How the graph was designed and why is in [README.md](README.md) and [docs/DECISIONS.md](docs/DECISIONS.md). Longer walkthroughs and the model review are in [docs/](docs/).
 
-Last updated: 30 October 2026 (frozen map, realistic carer hint, memory classifier: GCN and GraphSAGE, link scorer and cue ranking).
+Last updated: 3 November 2026 (frozen map, realistic carer hint, memory classifier: GCN and GraphSAGE, link scorer and cue ranking, tuning, baselines for both tasks).
 
 ---
 
@@ -15,12 +15,13 @@ The project has five stations. All five are built, for both tasks: task 1 (one l
       BUILT, frozen             BUILT                    BUILT               BUILT           BUILT
                                                                              task 1: GCN, GraphSAGE
                                                                              task 2: link scorer
+                                                                             + baselines for both
 ```
 
 1. **Healthy memory map.** Turn one person's conversations into a network: memories are dots, links connect related memories.
 2. **Damage simulator.** Pretend the person has dementia. Damage the map and write down, for every memory, whether it is *accessible*, *hard to reach* or *lost*. This is the hidden answer key.
 3. **Model inputs.** What a carer could know: the healthy map, plus a few answers to questions.
-4. **Models.** Graph models that guess each memory's label (GCN, GraphSAGE), and a separate one that scores each link (task 2). Baselines and R-GCN come next.
+4. **Models.** Graph models that guess each memory's label (GCN, GraphSAGE), and a separate one that scores each link (task 2), next to simple baselines for both tasks. R-GCN comes next.
 5. **Scores.** Compare the model's guesses with the answer key, on patients the model never saw.
 
 We work on **one person: Calvin** (conversation 50 in LoCoMo, 136 memories).
@@ -335,20 +336,20 @@ python src/run_gcn.py --model sage --random-damage   # the random-damage control
 
 It prints every block, the mean ± std of every score and the summed confusion matrix, and appends one row per block to **`results/task_a.csv`** (with the date and code version). Checkpoints go to `outputs/gcn/` (not committed).
 
-### Results on Calvin (30 October 2026, mean ± std over 5 blocks, test patients)
+### Results on Calvin (tuned settings, 31 October 2026, mean ± std over 5 blocks, test patients)
 
 | | GCN | **GraphSAGE** |
 |---|---|---|
-| **Unobserved macro-F1, leak 0.3** | 0.684 ± 0.006 | **0.738 ± 0.008** |
-| Unobserved recall on hard to reach, leak 0.3 | 0.55 | **0.63** |
-| Observed macro-F1, leak 0.3 | 0.818 | **0.891** |
-| **Unobserved macro-F1, leak 0.6** | 0.738 ± 0.013 | **0.778 ± 0.015** |
-| Unobserved recall on hard to reach, leak 0.6 | 0.65 | **0.70** |
-| Random-damage control, unobserved | 0.416 ± 0.013 | 0.400 ± 0.027 |
+| **Unobserved macro-F1, leak 0.3** | 0.692 ± 0.004 | **0.745 ± 0.014** |
+| Unobserved recall on hard to reach, leak 0.3 | 0.57 | **0.66** |
+| Observed macro-F1, leak 0.3 | 0.828 | **0.891** |
+| **Unobserved macro-F1, leak 0.6** | 0.740 ± 0.011 | **0.779 ± 0.012** |
+| Unobserved recall on hard to reach, leak 0.6 | 0.65 | **0.71** |
+| Random-damage control, unobserved | 0.417 ± 0.014 | 0.408 ± 0.018 |
 
-GraphSAGE per severity (unobserved, leak 0.3): mild 0.68, medium 0.73, severe 0.77. For scale: always guessing the most common label gives about 0.22.
+GraphSAGE per severity (unobserved, leak 0.3): mild 0.70, medium 0.73, severe 0.78. For scale: always guessing the most common label gives 0.22. The baselines are in "Baselines" below.
 
-GraphSAGE confusion matrix (unobserved, leak 0.3, summed over 5 blocks; rows = truth):
+GraphSAGE confusion matrix (unobserved, leak 0.3, summed over 5 blocks; rows = truth; from the untuned run of 30 October, which scored 0.738):
 
 | | said accessible | said hard | said lost |
 |---|---|---|---|
@@ -361,9 +362,9 @@ GraphSAGE confusion matrix (unobserved, leak 0.3, summed over 5 blocks; rows = t
 - It does better when damage spreads more (leak 0.6), as expected: neighbours then say more about a memory.
 - **The random-damage control stays near chance** (0.40), for both models. There, the same damage sits on random memories, so age, links and spreading say nothing. GraphSAGE's gain over the GCN shows up only on realistic damage, so it comes from learning the simulator's patterns, not from a leak.
 - On asked memories, GraphSAGE (accuracy 0.90) now beats simply counting their tries (about 0.88).
-- The validation patients prefer GraphSAGE by the same margin (0.744 vs 0.681 at leak 0.3), so it wasn't picked by looking at the test patients.
+- The validation patients prefer GraphSAGE by the same margin (0.751 vs 0.693 at leak 0.3), so it wasn't picked by looking at the test patients.
 
-**How much of the score comes from the links:** GraphSAGE with every link removed gets 0.662 at leak 0.3, against 0.745 for tuned GraphSAGE with them. The best baseline, logistic regression on a memory's own features and the mean of its neighbours', gets 0.709. All baselines are in `src/baselines_task1.py`, the tables and figures in `outputs/report/`.
+**How much of the score comes from the links:** GraphSAGE with every link removed gets 0.662 at leak 0.3, against 0.745 with them, so the links add about 0.08. The best baseline, logistic regression on a memory's own features and the mean of its neighbours', gets 0.709, which beats the GCN (0.692) but not GraphSAGE. See "Baselines" below.
 
 ---
 
@@ -430,39 +431,127 @@ python src/run_links.py --random-damage    # the random-damage control
 
 It prints every block and the mean ± std of every score, and appends one row per block to **`results/task_b.csv`**. Checkpoints go to `outputs/links/` (not committed).
 
-### Results on Calvin (30 October 2026, mean ± std over 5 blocks, test patients)
+### Results on Calvin (tuned settings, 31 October 2026, mean ± std over 5 blocks, test patients)
 
 | | Leak 0.3 | Leak 0.6 | Random-damage control |
 |---|---|---|---|
-| **ROC-AUC, unobserved links** | **0.945 ± 0.006** | **0.964 ± 0.003** | 0.683 ± 0.022 |
-| ROC-AUC, unobserved links, per severity (mild / medium / severe) | 0.95 / 0.94 / 0.95 | 0.97 / 0.96 / 0.96 | 0.55 / 0.57 / 0.59 |
-| AP, unobserved links (share working) | 0.971 (0.65) | 0.982 (0.67) | 0.681 (0.53) |
-| ROC-AUC, observed links | 0.977 | 0.987 | 0.874 |
-| hit@1 by link score alone, all true hard memories | 0.865 ± 0.012 | 0.848 ± 0.024 | 0.668 ± 0.022 |
-| hit@1 by link score alone, unobserved hard memories | 0.859 | 0.837 | 0.664 |
-| **hit@1 with task 1, all true hard memories** | **0.917 ± 0.011** | **0.924 ± 0.009** | 0.687 ± 0.014 |
-| hit@1 with task 1, unobserved hard memories | 0.917 | 0.923 | 0.680 |
-| **End to end: hit rate, all memories** | **0.629 ± 0.028** | **0.680 ± 0.043** | 0.258 ± 0.034 |
-| End to end: hit rate, unobserved memories | 0.594 | 0.654 | 0.187 |
-| End to end: coverage (all / unobserved) | 0.673 / 0.634 | 0.730 / 0.701 | 0.382 / 0.296 |
-| End to end: precision (all / unobserved) | 0.563 / 0.523 | 0.601 / 0.568 | 0.265 / 0.184 |
-| Unobserved memories called hard are truly accessible / hard / lost | 26 / 56 / 18% | 22 / 61 / 17% | 44 / 30 / 26% |
+| **ROC-AUC, unobserved links** | **0.948 ± 0.004** | **0.966 ± 0.003** | 0.677 ± 0.022 |
+| ROC-AUC, unobserved links, per severity (mild / medium / severe) | 0.95 / 0.94 / 0.95 | 0.97 / 0.96 / 0.97 | 0.55 / 0.57 / 0.58 |
+| AP, unobserved links (share working) | 0.973 (0.65) | 0.983 (0.67) | 0.675 (0.53) |
+| ROC-AUC, observed links | 0.980 | 0.988 | 0.874 |
+| hit@1 by link score alone, all true hard memories | 0.863 ± 0.015 | 0.839 ± 0.014 | 0.664 ± 0.029 |
+| hit@1 by link score alone, unobserved hard memories | 0.857 | 0.825 | 0.658 |
+| **hit@1 with task 1, all true hard memories** | **0.918 ± 0.007** | **0.928 ± 0.008** | 0.688 ± 0.007 |
+| hit@1 with task 1, unobserved hard memories | 0.918 | 0.927 | 0.680 |
+| **End to end: hit rate, all memories** | **0.644 ± 0.035** | **0.678 ± 0.019** | 0.268 ± 0.023 |
+| End to end: hit rate, unobserved memories | 0.613 | 0.652 | 0.198 |
+| End to end: coverage (all / unobserved) | 0.691 / 0.656 | 0.721 / 0.692 | 0.394 / 0.309 |
+| End to end: precision (all / unobserved) | 0.560 / 0.521 | 0.614 / 0.579 | 0.263 / 0.188 |
+| Unobserved memories called hard are truly accessible / hard / lost | 26 / 56 / 18% | 21 / 62 / 18% | 44 / 30 / 26% |
 
 The share of working links per severity matches the simulator: 85 / 69 / 42% (mild / medium / severe) at leak 0.3.
 
 **What this shows:**
 - **Telling working links from broken ones is easy here** (ROC-AUC 0.95). That is mostly by construction: a link breaks when its two memories are damaged, and damage follows age, which the model sees. A link touching an erased memory is always broken.
 - **No sign of a leak.** On random damage, the within-severity ROC-AUC drops to 0.55–0.59, close to guessing. The pooled 0.68 is higher because the model can still tell how severe a patient is from the tries, and severe patients have more broken links.
-- **By link score alone, the top-ranked link is a working cue for about 6 in 7 hard memories** (hit@1 0.87). For scale, on block 0's test patients (a one-off check, not in the results file): a random link hits 0.43, the busiest neighbour 0.58, and the carer's strongest healthy link 0.49.
-- **By link score alone, hit@1 is a bit lower at leak 0.6 even though the link scores are better.** The link model ranks links only by "does it still work?". When damage spreads more, more of a hard memory's working links lead to other hard memories, which don't count as a cue. 70% of its misses are like this. Example (patient 40, medium): memory 30's top link (score 0.98) works but leads to hard memory 31, while three links to accessible memories scored 0.92–0.96.
-- **Adding task 1 fixes most of that:** hit@1 rises to **0.92** at both leaks (+0.05 at leak 0.3, +0.08 at leak 0.6), and now leak 0.6 is no longer lower. For memory 30: link to 31 is 0.98 × 0.75 = 0.73, link to 23 is 0.96 × 1.00 = 0.96, so 23 (accessible) is now picked. On random damage it barely helps (0.67 → 0.69), as expected, since task 1 itself is weak there.
-- **End to end, about 6 in 10 truly hard memories get a working cue** (hit rate 0.63 at leak 0.3, 0.59 for unobserved memories). The drop from 0.92 comes almost entirely from **task 1 not finding the hard memories**: it finds 67% of them (coverage, close to task 1's own recall on hard). When it does find one, the suggested cue works about 93% of the time (0.629 / 0.673).
+- **By link score alone, the top-ranked link is a working cue for about 6 in 7 hard memories** (hit@1 0.86). But a plain logistic regression gets almost the same (0.85), so on its own this is not a win for the graph model. See "Baselines" below.
+- **By link score alone, hit@1 is a bit lower at leak 0.6 even though the link scores are better.** The link model ranks links only by "does it still work?". When damage spreads more, more of a hard memory's working links lead to other hard memories, which don't count as a cue. In the untuned run of 30 October, 70% of its misses were like this. Example from that run (patient 40, medium): memory 30's top link (score 0.98) works but leads to hard memory 31, while three links to accessible memories scored 0.92–0.96.
+- **Adding task 1 fixes most of that:** hit@1 rises to **0.92–0.93** at both leaks (+0.06 at leak 0.3, +0.09 at leak 0.6), and now leak 0.6 is no longer lower. For memory 30: link to 31 is 0.98 × 0.75 = 0.73, link to 23 is 0.96 × 1.00 = 0.96, so 23 (accessible) is now picked. On random damage it barely helps (0.66 → 0.69), as expected, since task 1 itself is weak there.
+- **End to end, about 6 in 10 truly hard memories get a working cue** (hit rate 0.64 at leak 0.3, 0.61 for unobserved memories). The drop from 0.92 comes almost entirely from **task 1 not finding the hard memories**: it finds 69% of them (coverage, close to task 1's own recall on hard). When it does find one, the suggested cue works about 93% of the time (0.644 / 0.691).
 - **Of the memories task 1 calls hard, a bit over half get a working cue** (precision 0.56). Among the unobserved ones it calls hard, 56% really are hard, 26% are accessible (an unneeded hint, but no harm done), and 18% are lost (no hint can work).
 - **So the weak link is task 1's hard-to-reach class, not the cue.** Improving task 1's recall and precision on hard is what would raise the end-to-end score.
 
 **What this does not show yet:**
-- **Whether 0.87 is good.** Most hard memories have several working cues, so even a simple pick scores well. At leak 0.3 a random link gets hit@1 0.44, the carer's strongest healthy link 0.48, the busiest neighbour 0.57, and logistic regression on the link features 0.85. All are in `src/baselines_task2.py`.
 - **Whether a learned combination does better** than the fixed product, for example feeding task 1's predictions into the link model, or training with a ranking loss.
+
+---
+
+## Baselines
+
+**Files:** [src/baselines_task1.py](src/baselines_task1.py), [src/baselines_task2.py](src/baselines_task2.py) (the baselines), [analysis/experiments.py](analysis/experiments.py) (tunes and tests them), [analysis/report_results.py](analysis/report_results.py) (the report tables and figures)
+**Tests:** [tests/test_baselines.py](tests/test_baselines.py)
+**Results:** [outputs/report/results.md](outputs/report/results.md) (both tables), `outputs/report/*.pdf` / `*.tex` (figures and LaTeX tables), raw rows in `results/task_a.csv` and `results/task_b.csv`
+
+The graph models only mean something if they clearly beat simpler methods. Every baseline gets **the same simulated patients, the same inputs, the same scores and the same tuning budget** (16 settings on the validation patients at leak 0.3, then reused unchanged) as the graph models, and its rows go into the same results files.
+
+**How the code works.** Each baseline is a `fit_xxx(train, val)` function. It learns what it needs from the training patients and returns a `predict(patient)` function (task 1: one label per memory) or a `score(patient)` function (task 2: one score per healthy link). `analysis/experiments.py` loops over the 5 seed blocks, fits every baseline and scores it exactly like `run_gcn.py` / `run_links.py` do.
+
+```bash
+python analysis/experiments.py tune                   # task 1, pick settings on validation patients
+python analysis/experiments.py test                   # task 1, test patients, leak 0.3
+python analysis/experiments.py test --leak 0.6
+python analysis/experiments.py test --random-damage
+python analysis/experiments.py tune --links           # the same for task 2
+python analysis/experiments.py test --links
+python analysis/report_results.py                     # tables and figures in outputs/report/
+```
+
+### Task 1 baselines
+
+From the least to the most information:
+
+| Baseline | What it does, in plain words |
+|---|---|
+| Majority | Says the most common training label (accessible) for every memory |
+| Recency | Two cut points on age: one side accessible, the middle hard, the other side lost. The cut points are the best pair on the training patients |
+| Degree | The same two cut points, on a memory's number of links. This is the Step 0 check from the plan |
+| Lookup | Each memory's most common label over the training patients. Every patient shares Calvin's map, so this measures how far "remembering which memories usually get lost" goes |
+| Label propagation | Turns each asked memory's tries into a label (mostly free → accessible, cued → hard, none → lost; a tie goes to hard), then spreads those labels along the links (Zhou et al.). No features, no training. The required traditional graph method |
+| Logistic regression, random forest | A memory's own 395 numbers, no links |
+| GraphSAGE without links | The task 1 GraphSAGE with every link removed, trained the same way |
+| Logistic regression + neighbours | A memory's own numbers next to the average of its neighbours' numbers. Linear, but it sees the links |
+
+Results (unobserved macro-F1, test patients, mean ± std over 5 blocks; recall on hard at leak 0.3):
+
+| | Leak 0.3 | Recall hard | Leak 0.6 | Random damage |
+|---|---|---|---|---|
+| Majority | 0.220 ± 0.004 | 0.00 | 0.218 ± 0.006 | 0.220 ± 0.003 |
+| Recency | 0.512 ± 0.006 | 0.41 | 0.488 ± 0.011 | 0.335 ± 0.020 |
+| Degree | 0.455 ± 0.004 | 0.46 | 0.461 ± 0.005 | 0.349 ± 0.007 |
+| Lookup | 0.644 ± 0.007 | 0.38 | 0.665 ± 0.011 | 0.246 ± 0.011 |
+| Label propagation | 0.503 ± 0.009 | 0.21 | 0.543 ± 0.011 | 0.389 ± 0.011 |
+| Logistic regression | 0.660 ± 0.008 | 0.57 | 0.678 ± 0.007 | 0.341 ± 0.004 |
+| Random forest | 0.660 ± 0.009 | 0.57 | 0.679 ± 0.007 | 0.343 ± 0.003 |
+| GraphSAGE without links | 0.662 ± 0.010 | 0.56 | 0.679 ± 0.007 | 0.352 ± 0.008 |
+| Logistic regression + neighbours | 0.709 ± 0.005 | 0.60 | 0.733 ± 0.006 | 0.373 ± 0.005 |
+| GCN | 0.692 ± 0.004 | 0.57 | 0.740 ± 0.011 | **0.417 ± 0.014** |
+| **GraphSAGE** | **0.745 ± 0.014** | **0.66** | **0.779 ± 0.012** | 0.408 ± 0.018 |
+
+**What this shows:**
+- **The links add about 0.08.** The same GraphSAGE without links gets 0.662, with them 0.745. Without links, GraphSAGE, logistic regression and a random forest all land at 0.66, so that is about what a memory's own numbers can give.
+- **Step 0 passes:** the degree rule (0.455) is far below the graph models.
+- **Only GraphSAGE clearly beats the best baseline.** Logistic regression + neighbours (0.709) beats the GCN at leak 0.3 (0.692) and is close at leak 0.6 (0.733 vs 0.740). GraphSAGE is ahead of it at both (+0.04).
+- **Lookup gets 0.644 without looking at a single feature,** only by remembering each memory's usual fate. That is the "one person, shared map" limit in numbers: the features-only models (0.660) are barely better than memorising.
+- **Label propagation is weak** (0.503, recall on hard 0.21). It only spreads the asked memories' tries and ignores age and text. With its tuned spread strength (alpha 0.1), an unasked memory mostly copies the label of its nearest asked memories, and a neighbour's state is a poor guess for a memory's own (only memories with no asked memory in reach, such as the 2 unlinked ones, fall back to "accessible").
+- **On random damage everything drops to 0.22–0.42,** as it should.
+
+### Task 2 baselines
+
+| Baseline | What it does, in plain words |
+|---|---|
+| Random link | A random score. The floor |
+| Strongest healthy link | The sum of the link's three type weights: the guess a carer would make from the healthy map |
+| Busiest neighbour | The number of links at both ends added up, so a hard memory tries its busiest neighbour |
+| Old ends | Minus the sum of both ends' ages: older memories take less damage, so a link between two old memories more likely works |
+| Logistic regression | The 6 link numbers next to the lowest and highest value over both ends of every memory number except the text, and of the number of links |
+
+Results (test patients, mean ± std over 5 blocks; ROC-AUC on unobserved links, hit@1 on all true hard memories):
+
+| | AUC, leak 0.3 | hit@1, leak 0.3 | AUC, leak 0.6 | hit@1, leak 0.6 | AUC, random | hit@1, random |
+|---|---|---|---|---|---|---|
+| Random link | 0.500 ± 0.004 | 0.438 ± 0.017 | 0.500 ± 0.003 | 0.407 ± 0.013 | 0.499 ± 0.002 | 0.460 ± 0.010 |
+| Strongest healthy link | 0.549 ± 0.011 | 0.475 ± 0.017 | 0.538 ± 0.011 | 0.466 ± 0.013 | 0.559 ± 0.011 | 0.547 ± 0.010 |
+| Busiest neighbour | 0.662 ± 0.005 | 0.566 ± 0.014 | 0.687 ± 0.004 | 0.533 ± 0.017 | 0.488 ± 0.012 | 0.461 ± 0.028 |
+| Old ends | 0.722 ± 0.011 | 0.643 ± 0.014 | 0.697 ± 0.011 | 0.560 ± 0.013 | 0.493 ± 0.020 | 0.449 ± 0.020 |
+| Logistic regression | 0.845 ± 0.010 | 0.853 ± 0.008 | 0.849 ± 0.008 | **0.855 ± 0.010** | 0.572 ± 0.011 | 0.682 ± 0.016 |
+| Link model | **0.948 ± 0.004** | 0.863 ± 0.015 | **0.966 ± 0.003** | 0.839 ± 0.014 | **0.677 ± 0.022** | 0.664 ± 0.029 |
+| **Link model × P(accessible)** | | **0.918 ± 0.007** | | **0.928 ± 0.008** | | **0.688 ± 0.007** |
+
+**What this shows:**
+- **The link model is far better at telling working links from broken ones** (ROC-AUC 0.948 vs 0.845 for the best baseline).
+- **But for picking a cue, the link model alone ties logistic regression** (0.863 vs 0.853 at leak 0.3, and logistic regression is slightly ahead at leak 0.6 and on random damage). Only the product with task 1's P(accessible) clearly wins (0.918 / 0.928). So the credit for good cues goes to **both models together**, not the link scorer alone.
+- **A random link already hits 0.44,** because most hard memories have several working links. The carer's strongest healthy link (0.475) is barely better than random: the healthy map alone says little about which link survived.
+- **Old ends beats busiest neighbour,** because damage follows age. Both drop to chance on random damage.
 
 ---
 
@@ -571,7 +660,21 @@ The model gets 6 numbers per link (which types it has and their weights), not th
 
 **Why multiply by task 1's prediction?** The link model only learns "does the link work?". A good cue must also lead to a memory the person can recall, and that is what task 1 predicts. Multiplying the two is a fixed formula applied after training; no model learns it.
 
-**What is "end to end"?** hit@1 tells the models which memories are truly hard. End to end, task 1 has to find them itself, then task 2 suggests their cue, which is how a carer would use the two. A hard memory task 1 misses gets no cue and counts as a miss. That's why it scores lower (0.63 vs 0.92): the cues are fine, but task 1 finds only about two thirds of the hard memories.
+**What is "end to end"?** hit@1 tells the models which memories are truly hard. End to end, task 1 has to find them itself, then task 2 suggests their cue, which is how a carer would use the two. A hard memory task 1 misses gets no cue and counts as a miss. That's why it scores lower (0.64 vs 0.92): the cues are fine, but task 1 finds only about two thirds of the hard memories.
+
+### Baselines
+
+**Where are the baseline results?** [outputs/report/results.md](outputs/report/results.md) has both tables, every model and baseline side by side. The same tables as LaTeX and figures are in `outputs/report/`, and the raw rows in `results/task_a.csv` and `results/task_b.csv`. `python analysis/report_results.py` remakes them from the latest run of each model.
+
+**Do the links actually help task 1?** Yes, by about 0.08: GraphSAGE gets 0.745 with the links and 0.662 with every link removed.
+
+**Is the GCN better than a simple model?** Not clearly. Logistic regression on a memory's numbers plus its neighbours' average (0.709) beats the GCN (0.692) at leak 0.3. Only GraphSAGE beats every baseline.
+
+**Why does lookup do so well without features?** Every patient shares Calvin's map, and damage follows age and importance, so the same memories tend to get lost in every patient. Lookup just remembers that. It would not work on a new person.
+
+**Does the link model pick better cues than a simple model?** Alone, no: logistic regression on the link and end numbers gets almost the same hit@1 (0.85 vs 0.86). Multiplied with task 1's P(accessible), yes (0.92).
+
+**Were the baselines tuned as hard as the graph models?** Yes: 16 settings each on the validation patients at leak 0.3, the same as the graph models. Baselines without settings (majority, recency, degree, lookup, the task 2 rules) have nothing to tune.
 
 ---
 
@@ -602,6 +705,7 @@ python -m unittest discover tests
 - `tests/test_link_model.py`: one score per link; swapping a link's ends gives the same score; the model only takes real-life inputs; training repeats exactly.
 - `tests/test_link_train.py`: ROC-AUC and AP on known values; the cue rule on a hand-made patient (a hit, a broken link, a lost neighbour, a skipped same-story link, a memory without a cue); the best checkpoint is restored.
 - [tests/test_run_links.py](tests/test_run_links.py): the options, one full row per block, and task 2's results file keeps its own header.
+- [tests/test_baselines.py](tests/test_baselines.py): the two cut points find clean groups in either direction; majority, recency and lookup fit on the training patients; label propagation keeps asked memories' tries and spreads them to unasked neighbours; removing links works on a copy; every link baseline gives each link one score.
 
 ---
 
@@ -617,7 +721,9 @@ python -m unittest discover tests
 - **Only memories with a dataset question are ever asked about** (62 of 136). Checked: they look like the other 74 (same age, links, retold share and label mix), so this does not skew anything.
 - **The task 1 models ignore link types and weights.** The task 2 model uses them.
 - **Task 2 is easy by construction:** a link's state follows the damage of its two memories, which follows age. Treat its high ROC-AUC with that in mind.
-- **One person:** every patient shares Calvin's map, so the models can learn "this memory is usually lost". This shows learnability on Calvin's map, not on a new person.
+- **One person:** every patient shares Calvin's map, so the models can learn "this memory is usually lost". This shows learnability on Calvin's map, not on a new person. The lookup baseline (0.644 with no features) shows how much that is worth.
+- **The GCN does not beat the best baseline** (logistic regression + neighbours) at leak 0.3. Only GraphSAGE does.
+- **For picking a cue, the link model alone ties logistic regression.** Its lead is in ROC-AUC and in the product with task 1.
 
 ## Not built yet
 

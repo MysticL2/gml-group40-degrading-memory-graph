@@ -4,6 +4,8 @@ Telling lost memories from hard-to-reach ones in a degrading memory graph.
 
 **What is built and how it works:** [IMPLEMENTATION.md](IMPLEMENTATION.md): the memory map, the damage simulator, the two models (task 1: the state of each memory; task 2: which links still work and which cue to try), their results, and short answers to common questions. Decisions, walkthroughs and reviews are in [docs/](docs/).
 
+**Latest results** (every model and baseline, both tasks): [outputs/report/results.md](outputs/report/results.md).
+
 ## Setup (do once)
 ```bash
 # 1. clone the repo
@@ -95,7 +97,7 @@ For Calvin you should see **136 memories, 540 links: 73 conversation, 352 term, 
 
 **3. Run the tests**
 ```bash
-python -m unittest discover tests     # 131 tests, a few seconds
+python -m unittest discover tests     # 138 tests, a few seconds
 ```
 
 **4. Numbers about the term links (optional)**
@@ -216,6 +218,16 @@ python analysis/report_results.py
 - `--links` does all of this for the task 2 baselines, written to `results/task_b.csv`.
 - `report_results.py` makes the tables and figures for the report in `outputs/report/`.
 
+**Where to see the results.** Every model and baseline side by side, mean ± std over the 5 seed
+blocks on the test patients:
+- [outputs/report/results.md](outputs/report/results.md): both tables in markdown, the quickest look.
+- `outputs/report/memory_labels.pdf` / `.tex` (task 1) and `cue_links.pdf` / `.tex` (task 2): the
+  figures and LaTeX tables for the report.
+- `results/task_a.csv` and `results/task_b.csv`: the raw rows, one per (model, seed block, damage
+  setting), with every score. `report_results.py` uses the latest 5 rows of each.
+
+What the numbers mean is in "Baselines" in [IMPLEMENTATION.md](IMPLEMENTATION.md).
+
 ## Code overview
 | File | What it does |
 |---|---|
@@ -282,7 +294,7 @@ python analysis/report_results.py
 - Music is rare for most people (0 to 6 musical memories). Four people have many: Calvin 52, Jon 45, Dave 25, Gina 24. For Calvin, 49 of the 52 come from the word check, not the LLM.
 - Even for Calvin, emotional (11) and sensory (8) memories are few.
 - The settings for important episodes (similarity 0.7, 3 sessions, score 4) were picked by looking at Calvin only. For Calvin most important episodes are about music, so importance and the musical label overlap.
-- The limits of the simulator and the models (one person, untuned models, an optimistic hard-to-reach class, a task 2 that is partly easy by construction) are in "Known limits right now" in [IMPLEMENTATION.md](IMPLEMENTATION.md).
+- The limits of the simulator and the models (one person, an optimistic hard-to-reach class, a task 2 that is partly easy by construction) are in "Known limits right now" in [IMPLEMENTATION.md](IMPLEMENTATION.md).
 
 ## References
 - Anderson, J. R. (1974). Retrieval of propositional information from long-term memory. *Cognitive Psychology*, 6(4), 451–474.
