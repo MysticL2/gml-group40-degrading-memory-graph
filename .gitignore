@@ -231,3 +231,23 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+gml/
+
+# GCN checkpoints and per-run metrics (results/task_a.csv is the summary to commit)
+outputs/gcn/
+
+
+#CLAUDE
+CLAUDE.md
+
+#extra docs
+docs/
+# link scorer checkpoints and per-run metrics (results/task_b.csv is the summary to commit)
+outputs/links/
+
+# baseline checkpoints (results/task_a.csv is the summary to commit)
+outputs/baselines/
+
+# Mac
+.DS_Store

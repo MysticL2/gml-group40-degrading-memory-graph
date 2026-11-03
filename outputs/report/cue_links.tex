@@ -1,0 +1,23 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Task 2, telling working links from broken ones (ROC-AUC on links with neither end asked) and picking a cue (hit@1, the share of hard to reach memories whose top link leads to a memory closer to recall), on the test patients, mean with std over 5 seed blocks as subscript.}
+\label{tab:cue-links}
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{2}{c}{Leak 0.3} & \multicolumn{2}{c}{Leak 0.6} & \multicolumn{2}{c}{Random damage} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+Model & AUC & Hit@1 & AUC & Hit@1 & AUC & Hit@1 \\
+\midrule
+Random link & 0.500$_{\pm.004}$ & 0.438$_{\pm.017}$ & 0.500$_{\pm.003}$ & 0.407$_{\pm.013}$ & 0.499$_{\pm.002}$ & 0.460$_{\pm.010}$ \\
+Strongest healthy link & 0.549$_{\pm.011}$ & 0.475$_{\pm.017}$ & 0.538$_{\pm.011}$ & 0.466$_{\pm.013}$ & 0.559$_{\pm.011}$ & 0.547$_{\pm.010}$ \\
+Busiest neighbour & 0.662$_{\pm.005}$ & 0.566$_{\pm.014}$ & 0.687$_{\pm.004}$ & 0.533$_{\pm.017}$ & 0.488$_{\pm.012}$ & 0.461$_{\pm.028}$ \\
+Old ends & 0.722$_{\pm.011}$ & 0.643$_{\pm.014}$ & 0.697$_{\pm.011}$ & 0.560$_{\pm.013}$ & 0.493$_{\pm.020}$ & 0.449$_{\pm.020}$ \\
+Logistic regression & 0.845$_{\pm.010}$ & 0.853$_{\pm.008}$ & 0.849$_{\pm.008}$ & 0.855$_{\pm.010}$ & 0.572$_{\pm.011}$ & 0.682$_{\pm.016}$ \\
+\midrule
+Link model & \textbf{0.948}$_{\pm.004}$ & 0.863$_{\pm.015}$ & \textbf{0.966}$_{\pm.003}$ & 0.839$_{\pm.014}$ & \textbf{0.677}$_{\pm.022}$ & 0.664$_{\pm.029}$ \\
+Link model $\times$ P(accessible) & -- & \textbf{0.918}$_{\pm.007}$ & -- & \textbf{0.928}$_{\pm.008}$ & -- & \textbf{0.688}$_{\pm.007}$ \\
+\bottomrule
+\end{tabular}
+\end{table}

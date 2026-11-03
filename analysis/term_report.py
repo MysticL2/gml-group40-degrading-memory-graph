@@ -4,7 +4,7 @@ Run from the main folder:
     python analysis/term_report.py
 Writes outputs/term_report/report.md. It also makes review_links.csv, the links to rate by hand,
 but only if that file does not exist yet, so ratings are never overwritten.
-The report only gives numbers. What we decided from them is in DECISIONS.md.
+The report only gives numbers. What we decided from them is in docs/DECISIONS.md.
 """
 import csv
 import os
@@ -199,7 +199,7 @@ if __name__ == "__main__":
     cap = config.MAX_GROUP_SIZE
     report = f"""# Term links report
 
-Made by `python analysis/term_report.py`. Numbers only: what we decided from them is in `DECISIONS.md`.
+Made by `python analysis/term_report.py`. Numbers only: what we decided from them is in `docs/DECISIONS.md`.
 
 Settings (all in `src/config.py`): spaCy {spacy.__version__} with `{config.SPACY_MODEL}` {load_model().meta['version']};
 entity labels {', '.join(config.ENTITY_LABELS)}; NORP {'on' if config.INCLUDE_NORP else 'off'};

@@ -140,6 +140,7 @@ class Simulator:
             observed=0.2,
             tries=5,
             try_noise=0.05,
+            hint="healthy",
             # Calibration
             calibrate_each_run=False,
             calibration_runs=20,
@@ -189,6 +190,10 @@ class Simulator:
         try_noise: how gradually a try's chance of working changes around the thresholds, smaller
             is sharper. At 0.05 accessible memories come back freely in about 83% of tries, close
             to the 90% in our midterm plan. At 0.1 the tries were much noisier
+        hint: which memory the carer gives as a hint when free recall fails. "healthy": the memory
+            with the strongest link on the healthy map, outside the memory's own story, since a
+            carer cannot see which links still work. "best": the first step of the memory's hidden
+            best chain, which no carer could know (the first merged version, kept to compare)
 
         Calibration, the damage level and erase threshold that give a severity's target shares:
         calibrate_each_run: when False, they are picked once per severity so the targets are hit
@@ -216,6 +221,9 @@ class Simulator:
         self.observed = observed
         self.tries = tries
         self.try_noise = try_noise
+        if hint not in ("healthy", "best"):
+            raise ValueError(f"hint must be 'healthy' or 'best', not {hint!r}")
+        self.hint = hint
         self.calibrate_each_run = calibrate_each_run
         self.calibration_runs = calibration_runs
         self.shuffle_damage = shuffle_damage
@@ -230,6 +238,14 @@ class Simulator:
 
         # each memory's story: the memories of its episode, or only itself
         self.story = self.stories()
+
+        # the hint a carer gives each memory: the memory with the strongest healthy link outside its
+        # story, the higher id when two are equal, or None when it has no such link
+        self.hint_of = {}
+        for node in self.g.nodes:
+            links = [(self.weights.get((node, neighbour), self.weights.get((neighbour, node))), neighbour)
+                     for neighbour in self.g.neighbors(node) if neighbour not in self.story[node]]
+            self.hint_of[node] = max(links, default=(0.0, None))[1]
 
         # build the matrix that gives every memory its story's average damage
         position = {node: index for index, node in enumerate(self.g.nodes)}
@@ -298,7 +314,7 @@ class Simulator:
         labels, cue, chain, strength, broken = self.cue_test(damage, erase_threshold)
 
         # recall tries
-        observed, tries = self.recall_tries(damage, strength, chain, broken, erase_threshold)
+        observed, tries = self.recall_tries(damage, strength, chain, cue, broken, erase_threshold)
 
         return SimpleNamespace(
             severity=severity,
@@ -517,14 +533,43 @@ class Simulator:
             labels.setdefault(node, "lost")
         return labels, cue, chain, strength, broken
 
-    def recall_tries(self, damage, strength, chain, broken, erase_threshold):
+    def try_chance(self, margin):
+        """The chance that a try works, which rises from 0 to 1 as the margin above a threshold
+        grows."""
+        return 1 / (1 + np.exp(-margin / self.try_noise))
+
+    def carer_cue(self, node, damage_of, strength, chain, cue, erase_threshold):
+        """The chance that the carer's hint (hint_of) brings node back. As for the labels, a hint
+        only helps when it leads back to something the person can still recall: its link to node
+        has to work, and the hint itself has to be accessible, or hard with a chain of its own that
+        does not run back through node's story. A lost hint never helps."""
+        hint = self.hint_of[node]
+        if hint is None or damage_of[hint] >= erase_threshold:
+            return 0.0
+        link = (node, hint) if (node, hint) in strength else (hint, node)
+        values = [strength[link]]
+
+        # a hint that is not accessible needs its own chain to an accessible memory
+        if 1 - damage_of[hint] < self.free_recall_threshold:
+            if hint not in chain:
+                return 0.0
+            step = hint
+            while step in cue:
+                step = cue[step]
+                if step in self.story[node]:
+                    return 0.0
+            values += chain[hint]
+        return math.prod(self.try_chance(value - self.cue_threshold) for value in values)
+
+    def recall_tries(self, damage, strength, chain, cue, broken, erase_threshold):
         """This is what the model gets to see: recall tries for a share of the memories that have a
         question.
 
         Each try is "free_recall" when the memory comes back without a cue, "cued_recall" when it
         only comes back with a cue, and "no_recall" when it does not come back. The tries use the
-        same strengths as the labels, plus noise. A hard memory's cue works when every link of its
-        chain works. An accessible memory can still be cued by its strongest working link. A memory
+        same strengths as the labels, plus noise. With hint "healthy" the cue is the carer's hint
+        (carer_cue). With hint "best", a hard memory's cue works when every link of its hidden chain
+        works, an accessible memory can still be cued by its strongest working link, and a memory
         that no chain reaches cannot be cued. Returns (observed, tries).
         """
         # pick the observed memories among those with a question
@@ -534,7 +579,7 @@ class Simulator:
         observed = sorted(picked.tolist())
 
         # the chance that a try works, which rises from 0 to 1 as the margin above a threshold grows
-        sigmoid = lambda margin: 1 / (1 + np.exp(-margin / self.try_noise))
+        sigmoid = self.try_chance
 
         # make the tries of each observed memory
         damage_of = dict(zip(self.g.nodes, damage))
@@ -547,7 +592,10 @@ class Simulator:
 
             # the chance of free recall, and of recall with a cue
             p_free = sigmoid(1 - damage_of[node] - self.free_recall_threshold)
-            if node in chain:
+            if self.hint == "healthy":
+                # the carer's hint, from the healthy map
+                p_cue = self.carer_cue(node, damage_of, strength, chain, cue, erase_threshold)
+            elif node in chain:
                 # every link of the chain has to work
                 p_cue = math.prod(sigmoid(value - self.cue_threshold) for value in chain[node])
             elif 1 - damage_of[node] >= self.free_recall_threshold:
