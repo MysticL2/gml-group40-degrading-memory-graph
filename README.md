@@ -2,7 +2,7 @@
 
 Telling lost memories from hard-to-reach ones in a degrading memory graph.
 
-**What is built and how it works:** [IMPLEMENTATION.md](IMPLEMENTATION.md): the memory map, the damage simulator, the two models (task 1: the state of each memory; task 2: which links still work and which cue to try), their results, and short answers to common questions. Decisions, walkthroughs and reviews are in [docs/](docs/).
+**What is built and how it works:** [IMPLEMENTATION.md](IMPLEMENTATION.md): the memory map, the damage simulator, the two models (task 1: the state of each memory; task 2: which links still work and which cue to try), their results, the baselines, the explainability study (does the model follow the simulator's rules?), and short answers to common questions. Decisions, walkthroughs and reviews are in [docs/](docs/).
 
 **Latest results** (every model and baseline, both tasks): [outputs/report/results.md](outputs/report/results.md).
 
@@ -228,6 +228,30 @@ blocks on the test patients:
 
 What the numbers mean is in "Baselines" in [IMPLEMENTATION.md](IMPLEMENTATION.md).
 
+**12. Explainability: what the task 1 model relies on**
+
+The simulator knows why each memory got its label (its **decisive links**: removing one changes
+the label). GNNExplainer says what the task 1 GraphSAGE relies on. These commands compare the two,
+and test which inputs the model uses by shuffling them. Block 0 only so far.
+
+```sh
+python analysis/decisive_links.py              # what the answer key looks like (~25 s)
+python src/tune_explainer.py                   # how picky GNNExplainer is, on validation patients (~17 min)
+python src/run_explain.py                      # explain 270 test memories (~13 min)
+python src/score_explanations.py --sanity      # score them (~5 min)
+python src/run_explain.py --leak 0.6           # the same at leak 0.6
+python src/score_explanations.py --leak 0.6 --sanity
+```
+
+- `tune_explainer.py` writes `results/tuning_explainer.csv`; the chosen setting goes into
+  `EDGE_SIZE` in `src/explain_model.py` (now 0.05).
+- `run_explain.py` saves the explanations and the model to `outputs/explain/` (not committed).
+- `score_explanations.py` prints four tables (honest?, right links?, which inputs?, sanity check)
+  and appends one row per number to `results/explain.csv`. Add `--first-seed 1000` (and so on) to
+  both for another seed block.
+
+What the numbers mean is in "Explainability" in [IMPLEMENTATION.md](IMPLEMENTATION.md).
+
 ## Code overview
 | File | What it does |
 |---|---|
@@ -283,6 +307,7 @@ What the numbers mean is in "Baselines" in [IMPLEMENTATION.md](IMPLEMENTATION.md
 | `outputs/frozen/conv-50_Calvin/` | Calvin's frozen graph (`nodes.csv`, `edges.csv`, `embeddings.npy`), what the models load |
 | `results/task_a.csv`, `results/task_b.csv` | One row per (model, seed block, setting) for task 1 and task 2 |
 | `results/tuning_*.csv` | One row per (setting, seed block) of every tuning run, scored on validation patients |
+| `results/explain.csv` | One row per explainability number (part, measure, ranking, value), per leak, seed block and GNNExplainer setting |
 | `outputs/report/` | The result tables (`.tex`) and figures (`.pdf`) for the report, and both tables in markdown |
 | `IMPLEMENTATION.md` | What is built so far and how it works, with the latest results |
 | `docs/DECISIONS.md` | What we decided and what is still open |

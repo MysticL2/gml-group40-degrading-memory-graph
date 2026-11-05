@@ -21,7 +21,7 @@ The project has five stations. All five are built, for both tasks: task 1 (one l
 1. **Healthy memory map.** Turn one person's conversations into a network: memories are dots, links connect related memories.
 2. **Damage simulator.** Pretend the person has dementia. Damage the map and write down, for every memory, whether it is *accessible*, *hard to reach* or *lost*. This is the hidden answer key.
 3. **Model inputs.** What a carer could know: the healthy map, plus a few answers to questions.
-4. **Models.** Graph models that guess each memory's label (GCN, GraphSAGE), and a separate one that scores each link (task 2), next to simple baselines for both tasks. R-GCN comes next.
+4. **Models.** Graph models that guess each memory's label (GCN, GraphSAGE), and a separate one that scores each link (task 2), next to simple baselines for both tasks. An explainability study checks what the task 1 model relies on. R-GCN comes next.
 5. **Scores.** Compare the model's guesses with the answer key, on patients the model never saw.
 
 We work on **one person: Calvin** (conversation 50 in LoCoMo, 136 memories).
@@ -555,9 +555,22 @@ Results (test patients, mean ± std over 5 blocks; ROC-AUC on unobserved links, 
 
 ---
 
-## Explainability (in progress)
+## Explainability
 
-**The idea.** The simulator knows why each memory got its label, GNNExplainer tells us what the model relied on, and we check whether the two match. Three steps: (1) the simulator's answer key, (2) GNNExplainer on the task 1 GraphSAGE, (3) compare. **All three are built** (block 0; leak 0.3, leak 0.6 below).
+**The question.** Does the task 1 model make its predictions by following the rules we built the simulator on? The simulator knows why each memory got its label, GNNExplainer tells us what the model relied on, and we check whether the two match. Three steps: (1) the simulator's answer key, (2) GNNExplainer on the task 1 GraphSAGE, (3) compare, plus a shuffle test of the inputs. **All three are built** (block 0 only; leak 0.3 and 0.6).
+
+**The answer, rule by rule** (block 0, leak 0.3; details in step 3):
+
+| Simulator rule | Does the model use it? | Evidence |
+|---|---|---|
+| 1. Newer memories get more damage | **yes** | shuffling age changes 28% of labels, the most of any input |
+| 2. Retold memories are tougher | **yes** | shuffling retold changes 19% |
+| 2b. Route toughness (switched **off**) | **correctly no** | shuffling route changes 5%: the negative control passes |
+| 3. Damage spreads along links | **yes** | the links add 0.08 macro-F1 (GraphSAGE with vs without links); at leak 0.6 the model leans more on its neighbours' tries (0.26) and less on age (0.19) |
+| 4. Hard = a working chain to a recallable memory | **partly** | taking a memory's decisive links off changes its label 44% of the time, against 20% for as many of its other links |
+| (not a rule) the memory's text | yes, 19% | it tells the model which memory it is on Calvin's one shared map (like the lookup baseline) |
+
+**What each tool contributed.** Our own tests (taking links off, shuffling inputs) answer the rule-level question. GNNExplainer, once made pickier, shows *how* the model follows rules 3 and 4: it leans on its links to **asked** neighbours, whose tries are evidence of the damage nearby. But it can't single out the link that caused a label, and its input scores are wrong (route 0.62). Without the simulator's answer key, GNNExplainer alone would have given a misleading picture.
 
 ### Step 1: the answer key
 
@@ -592,13 +605,13 @@ On Calvin (`python analysis/decisive_links.py`, 10 patients per severity, about 
 **Tests:** [tests/test_explain_model.py](tests/test_explain_model.py)
 
 ```bash
-python src/run_explain.py               # block 0, leak 0.3, about 16 minutes
+python src/run_explain.py               # block 0, leak 0.3, about 13 minutes
 python src/run_explain.py --leak 0.6
 ```
 
-**What it does.** Trains the tuned task 1 GraphSAGE exactly like `run_gcn.py --model sage` (checked: same best epoch 102 and validation score 0.7586 on this machine; Jari's 0.7554 is the same model on another machine). In each of the 30 test patients of the block it picks 3 unasked memories per label that the model gets right (270 memories), and explains each with 3 explainer seeds (810 explanations). For each one GNNExplainer gives a score from 0 to 1 per link direction and per input number of every memory. Saved to `outputs/explain/sage_leak<leak>/block<seed>/explanations.pt` (not committed).
+**What it does.** Trains the tuned task 1 GraphSAGE exactly like `run_gcn.py --model sage` (checked: same best epoch 102 and validation score 0.7586 on this machine; Jari's 0.7554 is the same model on another machine). In each of the 30 test patients of the block it picks 3 unasked memories per label that the model gets right (270 memories), and explains each with 3 explainer seeds (810 explanations). For each one GNNExplainer gives a score from 0 to 1 per link direction and per input number of every memory. Saved with the model to `outputs/explain/sage_leak<leak>/block<seed>/explanations_<split>_edge<edge_size>.pt` (not committed); the model is trained once and reused.
 
-**Settings.** PyG 2.8 `Explainer`, explaining the model's own prediction (`explanation_type="model"`), 500 training rounds per memory. Two explainer seeds share 32% of their top 3 links at 100 rounds and 43% at 500, the same at 1000 (a random pick would share about 13%), so 500 it is, and step 3 averages the 3 seeds.
+**Settings.** PyG 2.8 `Explainer`, explaining the model's own prediction (`explanation_type="model"`), 500 training rounds per memory, cost per kept link `EDGE_SIZE` = 0.05 (chosen in step 3; PyG's default is 0.005). With the default, two explainer seeds share 32% of their top 3 links at 100 rounds and 43% at 500, the same at 1000 (a random pick would share about 13%), so 500 it is; with 0.05 they share 73%. Step 3 averages the 3 seeds.
 
 **First results (block 0, leak 0.3, PyG's default edge_size 0.005; step 3 makes it pickier):**
 
@@ -630,6 +643,8 @@ python src/run_explain.py --leak 0.6
 python src/tune_explainer.py                 # choose edge_size on validation patients (~17 min)
 python src/run_explain.py                    # explain the test memories with it (~13 min)
 python src/score_explanations.py --sanity    # score them (~5 min)
+python src/run_explain.py --leak 0.6         # the same at leak 0.6 (same edge_size)
+python src/score_explanations.py --leak 0.6 --sanity
 ```
 
 **Making GNNExplainer pickier.** Its cost per kept link (`edge_size`, PyG default 0.005) was too low: with ~90 link directions in reach, keeping them all costs about 0.4, less than a less sure prediction. On validation patients (90 memories, 2 seeds) we tried 5 values and kept the one whose top links the model needs most (**necessity**: take the top links off the map and count how often the model changes its label). This uses the model only, never the answer key.
@@ -833,6 +848,24 @@ The model gets 6 numbers per link (which types it has and their weights), not th
 
 **Were the baselines tuned as hard as the graph models?** Yes: 16 settings each on the validation patients at leak 0.3, the same as the graph models. Baselines without settings (majority, recency, degree, lookup, the task 2 rules) have nothing to tune.
 
+### Explainability
+
+**What is a decisive link?** A link whose removal, in the same patient, changes a memory's label. The simulator can test this exactly by running the patient again without that link. It's the answer key GNNExplainer is scored against. The model never sees it.
+
+**Why not label each memory "damaged by age / by spread / cut off", as first planned?** About 70% of almost every memory's damage comes through spread, so nearly every memory would get the same label.
+
+**What does GNNExplainer do?** For one memory, it dims the links and inputs the model sees and looks for the smallest part that still gives the model's answer. The result is a score from 0 to 1 per link and per input. It explains the model, not the simulator.
+
+**Why was GNNExplainer tuned, and isn't that cheating?** With PyG's default it kept almost every link (scores around 0.96), and its top link was decisive no more often than a random link. We made it pickier (`edge_size` 0.05), chosen on validation patients by how much the model needs the links it picks, never by the answer key, so the comparison stays fair.
+
+**Did GNNExplainer fail?** Partly. Its explanations are honest (the model needs the links it picks), and it showed the model leans on asked neighbours. But it can't single out the decisive link better than "own links first", and its input scores are wrong (route). The rule-level answer comes from the link-removal and shuffle tests.
+
+**Why can't it find the decisive link if the model reacts to it?** The model reasons from evidence: it can't see damage, so it looks at neighbours whose tries it can see. Decisive links are causes: chains back to an accessible memory, or links that carry damage in. Several links give the same evidence, so GNNExplainer has no reason to prefer the causal one.
+
+**Why trust the shuffle test over GNNExplainer's input scores?** GNNExplainer scores an input by dimming it, so an input that is 0 always scores 0, and small inputs (the age of old memories) score low whatever the model does. Shuffling an input between memories doesn't depend on the size of the numbers.
+
+**Is it based on enough data?** One seed block: 270 test memories at each leak, of which 70 (leak 0.3) and 93 (leak 0.6) have a decisive link the model can see. So there are no ± values yet, and the hard-memory result at leak 0.6 rests on about 45 memories.
+
 ---
 
 ## Tests
@@ -884,6 +917,7 @@ python -m unittest discover tests
 - **One person:** every patient shares Calvin's map, so the models can learn "this memory is usually lost". This shows learnability on Calvin's map, not on a new person. The lookup baseline (0.644 with no features) shows how much that is worth.
 - **The GCN does not beat the best baseline** (logistic regression + neighbours) at leak 0.3. Only GraphSAGE does.
 - **For picking a cue, the link model alone ties logistic regression.** Its lead is in ROC-AUC and in the product with task 1.
+- **Explainability is on one seed block only** (no ± yet), and only for the task 1 model. GNNExplainer needed tuning to be useful at all, can't single out the decisive link, and its input scores are unreliable; the rule-level conclusions rest on the link-removal and shuffle tests. The answer key is the simulator's own definition of a cause.
 
 ## Not built yet
 
@@ -892,3 +926,4 @@ python -m unittest discover tests
 | 1 | Ablations: without the text, without the tries, without each link type | `src/run_gcn.py` |
 | 2 | R-GCN (one weight per link type), and a simulator setting where some link types break more easily | `src/gcn_model.py`, `src/simulator.py` |
 | 3 | Explainability on more seed blocks (only block 0 so far, so no ± yet), and for the task 2 link model | `src/run_explain.py --first-seed 1000`, … |
+| 4 | Stronger rule test: switch one simulator rule off (retold toughness, spread) or on (route toughness), retrain, and check the model's use of that input follows | `src/score_explanations.py` + simulator settings |
