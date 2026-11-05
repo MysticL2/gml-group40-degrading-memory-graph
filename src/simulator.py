@@ -24,6 +24,7 @@ Usage example:
     train_runs = [sim.run(severity, seed) for seed in split_seeds(50)["train"] for severity in SEVERITY]
 For more examples, look at tests/test_simulator.py.
 """
+import copy
 import json
 import math
 import os
@@ -256,15 +257,7 @@ class Simulator:
                 self.story_average[position[node], position[member]] = 1 / len(members)
 
         # build the matrix that averages over a memory's neighbours, weighted by link weight
-        matrix = np.zeros((len(self.g), len(self.g)))
-        for (node_a, node_b), weight in self.weights.items():
-            matrix[position[node_a], position[node_b]] = weight
-            matrix[position[node_b], position[node_a]] = weight
-
-        # divide each row by its total so it sums to 1, a memory without links keeps a row of zeros
-        totals = matrix.sum(axis=1, keepdims=True)
-        totals[totals == 0] = 1
-        self.neighbour_average = matrix / totals
+        self.neighbour_average = self.neighbour_matrix(self.weights)
 
     def run(self, severity="medium", seed=0):
         """One damage run with the given severity (mild, medium or severe) and random seed.
@@ -281,6 +274,7 @@ class Simulator:
             tries: the tries per observed memory, each "free_recall" (came back without a cue),
                 "cued_recall" (came back with the cue) or "no_recall" (did not come back)
             damage: final damage per memory
+            seed_damage: starting damage per memory from rule 1, before toughness and spread
             toughness: toughness per memory
             strength: strength per link after the damage
             broken: the links whose strength fell below cue_threshold or that touch an erased
@@ -321,6 +315,7 @@ class Simulator:
             level=level,
             erase_threshold=erase_threshold,
             damage=dict(zip(self.g.nodes, damage)),
+            seed_damage=dict(zip(self.g.nodes, seed_damage)),
             toughness=dict(zip(self.g.nodes, toughness)),
             labels=labels,
             link_labels={tuple(sorted(link)): "broken" if link in broken else "working"
@@ -333,6 +328,32 @@ class Simulator:
             tries=tries,
             label_shares=label_shares(labels)
         )
+
+    def labels_without(self, run, links):
+        """The labels of the patient of run on a map without the given links, for scoring
+        explanations (src/explain_truth.py).
+
+        Only the map changes: the seed damage, toughness, damage level and erase threshold stay those
+        of run, and rules 3 and 4 run again on the map without the links. Removing no links gives
+        run.labels back. Not possible for the random control, since its shuffle can't be repeated.
+        """
+        if self.shuffle_damage:
+            raise ValueError("labels_without needs realistic damage, not shuffle_damage")
+        removed = {frozenset(link) for link in links}
+
+        # a copy of the simulator on the map without the links, sharing everything else
+        smaller = copy.copy(self)
+        smaller.g = self.g.copy()
+        smaller.g.remove_edges_from(tuple(link) for link in removed)
+        smaller.weights = {link: weight for link, weight in self.weights.items()
+                           if frozenset(link) not in removed}
+        smaller.neighbour_average = self.neighbour_matrix(smaller.weights)
+
+        # rules 3 and 4 again, from the same starting damage
+        seed_damage = np.array([run.seed_damage[node] for node in self.g.nodes])
+        toughness = np.array([run.toughness[node] for node in self.g.nodes])
+        damage = smaller.spread(seed_damage, toughness, run.level)
+        return smaller.cue_test(damage, run.erase_threshold)[0]
 
     def stories(self):
         """Each memory's story, as {node: [nodes]}: all memories of its episode when shared_fate is
@@ -389,6 +410,19 @@ class Simulator:
             none_brings_up = math.prod(1 - chance for chance in chances.values())
             weights[node_a, node_b] = 1 - none_brings_up
         return weights
+
+    def neighbour_matrix(self, weights):
+        """The matrix that averages over a memory's neighbours, weighted by link weight. Each row
+        sums to 1, and a memory without links keeps a row of zeros."""
+        matrix = np.zeros((len(self.g), len(self.g)))
+        for (node_a, node_b), weight in weights.items():
+            matrix[self.position[node_a], self.position[node_b]] = weight
+            matrix[self.position[node_b], self.position[node_a]] = weight
+
+        # divide each row by its total so it sums to 1
+        totals = matrix.sum(axis=1, keepdims=True)
+        totals[totals == 0] = 1
+        return matrix / totals
 
     def newest_first(self):
         """Rule 1: seed damage between 0 and 1, from recency_floor in the first session up to 1 in

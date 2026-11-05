@@ -2,7 +2,7 @@
 
 This file explains, in plain words, what the code does right now and where each part lives: the memory map, the damage simulator and the models. How the graph was designed and why is in [README.md](README.md) and [docs/DECISIONS.md](docs/DECISIONS.md). Longer walkthroughs and the model review are in [docs/](docs/).
 
-Last updated: 3 November 2026 (frozen map, realistic carer hint, memory classifier: GCN and GraphSAGE, link scorer and cue ranking, tuning, baselines for both tasks).
+Last updated: 4 November 2026 (frozen map, realistic carer hint, memory classifier: GCN and GraphSAGE, link scorer and cue ranking, tuning, baselines for both tasks, explainability step 1: the answer key).
 
 ---
 
@@ -555,6 +555,163 @@ Results (test patients, mean ± std over 5 blocks; ROC-AUC on unobserved links, 
 
 ---
 
+## Explainability (in progress)
+
+**The idea.** The simulator knows why each memory got its label, GNNExplainer tells us what the model relied on, and we check whether the two match. Three steps: (1) the simulator's answer key, (2) GNNExplainer on the task 1 GraphSAGE, (3) compare. **All three are built** (block 0; leak 0.3, leak 0.6 below).
+
+### Step 1: the answer key
+
+**Files:** [src/explain_truth.py](src/explain_truth.py) (the answer key), `Simulator.labels_without` in [src/simulator.py](src/simulator.py), [analysis/decisive_links.py](analysis/decisive_links.py) (what it looks like on Calvin)
+**Tests:** [tests/test_explain_truth.py](tests/test_explain_truth.py)
+
+**Why not "seed / spread / cut off" per memory (the first plan).** About 70% of a memory's damage arrives through spread at leak 0.3 (88% at 0.6), for 96–99% of memories. That label would say "spread" for nearly everyone.
+
+**The answer key: decisive links.** Remove one link from the map, run the same patient again (same starting damage, toughness, damage level and erase threshold), and see whose label changes. A link is **decisive** for a memory when removing it changes that memory's label. Example (patient 0, medium, leak 0.3): hard memory 43, *"Calvin enjoys cruising around in his car"*, has 6 links. Only removing the one to accessible memory 19 (*"long drives to relax"*) changes it, to lost. Its link to accessible memory 7 is too weak to work as a cue.
+
+On Calvin (`python analysis/decisive_links.py`, 10 patients per severity, about 0.4 s per patient):
+
+| leak 0.3 | mild | medium | severe |
+|---|---|---|---|
+| hard memories with a decisive link | 60% | 48% | 46% |
+| lost memories with a decisive link | 45% | 34% | 27% |
+| accessible memories with a decisive link | 9% | 10% | 12% |
+| decisive links within the model's reach (own link or a neighbour's) | 98% | 87% | 88% |
+
+- **The key is small:** a memory with decisive links has 1 or 2 (median) of its ~8.
+- **Not only its own links:** 54–72% of decisive links are the memory's own, most others are a neighbour's link (distance 1). A two-layer model sees both, so 84–98% are within its reach.
+- **Removing a link can help too:** a lost memory becomes hard in 16–31% of the changes, when the removed link carried damage in.
+- At leak 0.6 more memories have one (hard 57–70%), and more of them sit further out.
+
+**For features** the answer key comes from the simulator's rules: age, `retold` and the tries should matter (they drive or read out the damage), route should not matter at all (route toughness is off), and the text has no direct effect.
+
+**This is hidden truth,** like the labels: only used to score explanations, never as a model input. It works only for realistic damage (`labels_without` refuses the random control, whose shuffle can't be repeated). `run` now also returns `seed_damage`; checked that Calvin's patients are unchanged (labels, link labels, tries and damage identical for 30 patients).
+
+### Step 2: GNNExplainer
+
+**Files:** [src/explain_model.py](src/explain_model.py) (the explainer and helpers), [src/run_explain.py](src/run_explain.py) (the run)
+**Tests:** [tests/test_explain_model.py](tests/test_explain_model.py)
+
+```bash
+python src/run_explain.py               # block 0, leak 0.3, about 16 minutes
+python src/run_explain.py --leak 0.6
+```
+
+**What it does.** Trains the tuned task 1 GraphSAGE exactly like `run_gcn.py --model sage` (checked: same best epoch 102 and validation score 0.7586 on this machine; Jari's 0.7554 is the same model on another machine). In each of the 30 test patients of the block it picks 3 unasked memories per label that the model gets right (270 memories), and explains each with 3 explainer seeds (810 explanations). For each one GNNExplainer gives a score from 0 to 1 per link direction and per input number of every memory. Saved to `outputs/explain/sage_leak<leak>/block<seed>/explanations.pt` (not committed).
+
+**Settings.** PyG 2.8 `Explainer`, explaining the model's own prediction (`explanation_type="model"`), 500 training rounds per memory. Two explainer seeds share 32% of their top 3 links at 100 rounds and 43% at 500, the same at 1000 (a random pick would share about 13%), so 500 it is, and step 3 averages the 3 seeds.
+
+**First results (block 0, leak 0.3, PyG's default edge_size 0.005; step 3 makes it pickier):**
+
+| | accessible | hard | lost |
+|---|---|---|---|
+| age | 0.19 | 0.65 | 0.75 |
+| mentions | 0.81 | 0.25 | 0.37 |
+| retold (retold memories only) | 0.79 | – | – |
+| route (its own route column) | 0.79 | 0.57 | 0.55 |
+| text | 0.29 | 0.47 | 0.35 |
+
+(mean score of the memory's own inputs, counting only inputs that are not 0)
+
+- **Own links matter most:** a memory's own links score 0.66 on average, its neighbours' links 0.10. Own links to asked neighbours score a bit higher than to unasked ones (0.72 vs 0.64).
+- **But GNNExplainer barely ranks a memory's own links.** In 49% of memories every own link scores above 0.9 (median spread 0.015). Example (patient 40, medium): hard memory 86 has 13 links scoring 0.94–0.97; its one decisive link (to accessible memory 12) is 12th. This is also why the top 3 are unstable between seeds.
+
+**Read these scores with care:**
+- **An input that is 0 always scores 0.** GNNExplainer scores an input by dimming it, so the tries of an unasked memory, `retold` of a memory told once and three of the four route columns can't score. `group_scores` only counts inputs that are not 0.
+- **Small inputs score low too.** Dimming a small number changes little: age is session / 30, so old memories (mostly accessible) score low on age. The age row says as much about the size of the number as about the model.
+- **Route scores high, but route has no effect in the simulator** (route toughness is off). Either the model uses route as a stand-in (musical memories overlap with the retold important episodes for Calvin) or this is the same size effect. Step 3 has to check this with a test that doesn't depend on the size of the number.
+
+### Step 3: scoring the explanations
+
+**Files:** [src/tune_explainer.py](src/tune_explainer.py) (how picky GNNExplainer is), [src/score_explanations.py](src/score_explanations.py) (the scores)
+**Tests:** [tests/test_score_explanations.py](tests/test_score_explanations.py)
+**Results:** `results/tuning_explainer.csv`, `results/explain.csv` (one row per number)
+
+```bash
+python src/tune_explainer.py                 # choose edge_size on validation patients (~17 min)
+python src/run_explain.py                    # explain the test memories with it (~13 min)
+python src/score_explanations.py --sanity    # score them (~5 min)
+```
+
+**Making GNNExplainer pickier.** Its cost per kept link (`edge_size`, PyG default 0.005) was too low: with ~90 link directions in reach, keeping them all costs about 0.4, less than a less sure prediction. On validation patients (90 memories, 2 seeds) we tried 5 values and kept the one whose top links the model needs most (**necessity**: take the top links off the map and count how often the model changes its label). This uses the model only, never the answer key.
+
+| edge_size | top 1 / 2 / 3 taken off: label changes | stability (top 3 shared between seeds) |
+|---|---|---|
+| 0.005 (default) | 0.02 / 0.08 / 0.13 | 51% |
+| 0.02 | 0.01 / 0.07 / 0.14 | 76% |
+| **0.05 (chosen)** | **0.07 / 0.16 / 0.32** | **70%** |
+| 0.2 | 0.07 / 0.08 / 0.04 | 43% |
+| 0.5 | 0.01 / 0.01 / 0.02 | 25% |
+
+Taking off 3 random links the model can see changes 4%.
+
+**Results on the test patients** (block 0, leak 0.3, 270 memories, edge_size 0.05, scores averaged over 3 explainer seeds; every score next to a random pick and **"own links first"**, a memory's own links in random order, then its neighbours'):
+
+**1. Are the explanations honest?** (share of memories whose label changes when the top k links are taken off)
+
+| | top 1 | top 2 | top 3 |
+|---|---|---|---|
+| **GNNExplainer** | **0.09** | **0.18** | **0.33** |
+| own links first | 0.08 | 0.17 | 0.25 |
+| random | 0.02 | 0.03 | 0.03 |
+
+Yes: GNNExplainer's top links are the ones the model needs, more than a simple rule picks (at the default 0.005 it was only 0.16 for the top 3). The model rarely depends on one link: taking off the top one changes only 9% of labels, since GraphSAGE averages over all neighbours.
+
+**Does the model notice the true cause?** Taking a memory's decisive links off changes its label for **44%** of the 70 memories that have one, against **20%** for as many random own links and 7% for as many random links it can see. So the model is about twice as sensitive to the links that truly decide a memory's state as to its other own links. It learned something of the cause, without ever seeing which links work.
+
+**2. Does GNNExplainer find the decisive links?** (70 memories with a decisive link the model can see)
+
+| | hit@1 | ROC-AUC | hit@1 hard | hit@1 lost |
+|---|---|---|---|---|
+| GNNExplainer | 0.36 | 0.84 | 0.32 | 0.39 |
+| **own links first** | **0.50** | **0.91** | **0.45** | **0.57** |
+| random | 0.13 | 0.55 | 0.08 | 0.21 |
+
+Among a memory's own links only (58 memories): GNNExplainer 0.29, random 0.28.
+
+No: GNNExplainer beats random but **not** the simple "own links first" rule, and among a memory's own links it is no better than chance. So it tells us "the model uses the memory's own links" and little more about which one.
+
+**Why the two disagree: the model reasons from evidence, the simulator from causes.** GNNExplainer scores a memory's own links to **asked** neighbours 0.56 and to unasked ones 0.23. An untrained model shows none of this (0.03 and 0.03), so it's learned: the model leans on the neighbours whose tries it can see, which tell it how damaged that part of the map is. The decisive links are something else: the chains back to an accessible memory, and the links that carry damage in. A neighbour's tries are evidence about a memory; they are rarely its cause.
+
+**3. Which inputs does the model use?** Shuffling one group between memories (the tries only between asked memories), counting the unasked memories whose label changes. This doesn't depend on the size of the numbers:
+
+| input | label changes when shuffled | GNNExplainer's score | what the simulator says |
+|---|---|---|---|
+| age | **0.28** | 0.56 | drives damage (rule 1) |
+| tries (of asked memories) | **0.23** | – | read out the damage |
+| retold | 0.19 | 0.79 | toughness (rule 2) |
+| text | 0.19 | 0.38 | no direct effect |
+| mentions | 0.05 | 0.45 | goes with retold, no own effect |
+| route | 0.05 | 0.62 | **no effect** (route toughness is off) |
+
+- **The model uses what the simulator uses:** age, the tries and retold, and barely route or mentions. Route, the negative control, passes.
+- **It also uses the text (0.19)**, which has no direct effect in the simulator. That fits the lookup baseline: every patient shares Calvin's map, so the text tells the model which memory it is, and so its usual fate.
+- **GNNExplainer's input scores mislead:** route gets 0.62 and mentions 0.45 though shuffling them barely matters. Don't use GNNExplainer's input scores in the report; use the shuffle test.
+
+**4. Sanity check.** An untrained model's explanations rank links with a correlation of 0.44 with the trained model's, but give every link about 0.03 and show no asked-neighbour preference. The correlation comes from the map's shape (own links above neighbours' links); what the explanations say about which links matter comes from training.
+
+**Leak 0.6 and the default setting, side by side** (block 0, test patients):
+
+| | leak 0.3, default 0.005 | **leak 0.3, 0.05** | leak 0.6, 0.05 |
+|---|---|---|---|
+| honest: top 3 taken off → label changes (own links first / random) | 0.16 (0.25 / 0.03) | **0.33** (0.25 / 0.03) | 0.35 (0.26 / 0.06) |
+| decisive links taken off → label changes (random own links) | 44% (20%) | 44% (20%) | 54% (34%) |
+| hit@1, GNNExplainer / own links first / random | 0.13 / 0.50 / 0.13 | 0.36 / 0.50 / 0.13 | 0.41 / 0.41 / 0.06 |
+| ROC-AUC, GNNExplainer / own links first | 0.81 / 0.91 | 0.84 / 0.91 | 0.78 / 0.88 |
+| hit@1 hard, GNNExplainer / own links first | 0.08 / 0.45 | 0.32 / 0.45 | **0.47 / 0.34** |
+| hit@1 among own links, GNNExplainer / random | 0.26 / 0.28 | 0.29 / 0.28 | 0.38 / 0.35 |
+| own links to asked / unasked neighbours | | 0.56 / 0.23 | 0.51 / 0.23 |
+| shuffled → label changes: age / tries / retold / text / mentions / route | | 0.28 / 0.23 / 0.19 / 0.19 / 0.05 / 0.05 | 0.19 / 0.26 / 0.20 / 0.14 / 0.05 / 0.03 |
+| sanity: rank correlation with an untrained model | | 0.44 | 0.28 |
+| memories with a decisive link the model can see | 70 | 70 | 93 |
+
+- **At PyG's default, GNNExplainer is no better than random** at finding a decisive link (hit@1 0.13 for both). Making it pickier on validation patients is what makes it useful at all.
+- **At leak 0.6 (damage spreads more), H3 holds only weakly:** for hard memories GNNExplainer's top link is decisive 47% of the time, against 34% for own links first. That's about 45 memories, so a few memories' difference. Overall it ties own links first (0.41).
+- **With more spread, the model leans more on the neighbours' tries (0.26) and less on age (0.19),** as it should: a neighbour then says more about a memory.
+
+**For the report, in short:** GNNExplainer (made pickier on validation patients) gives honest explanations, and the model is twice as sensitive to the truly decisive links as to its other links. But GNNExplainer doesn't pick out the decisive link better than "own links first": the model reasons from the evidence of asked neighbours, not from cue paths. Its input scores are unreliable (route); a shuffle test shows the model uses age, tries, retold and the text, like the simulator, except for the text (memorising the map).
+
+---
+
 ## Tuning
 
 Done on the `baselines` branch, so every model and every baseline gets the same tuning effort on the same patients.
@@ -706,6 +863,9 @@ python -m unittest discover tests
 - `tests/test_link_train.py`: ROC-AUC and AP on known values; the cue rule on a hand-made patient (a hit, a broken link, a lost neighbour, a skipped same-story link, a memory without a cue); the best checkpoint is restored.
 - [tests/test_run_links.py](tests/test_run_links.py): the options, one full row per block, and task 2's results file keeps its own header.
 - [tests/test_baselines.py](tests/test_baselines.py): the two cut points find clean groups in either direction; majority, recency and lookup fit on the training patients; label propagation keeps asked memories' tries and spreads them to unasked neighbours; removing links works on a copy; every link baseline gives each link one score.
+- [tests/test_explain_truth.py](tests/test_explain_truth.py): removing no links gives the run back, and the stored starting damage spreads into the final damage; removing links leaves the simulator alone; the random control is refused; on hand-made maps, a cue link is decisive for every memory its chain carries, and a link can be decisive through the damage it carries; link distance counts from the nearest end.
+- [tests/test_explain_model.py](tests/test_explain_model.py): link scores follow the two directions of each link; inputs that are 0 don't count in a group's score; only unasked memories the model gets right are picked, at most per class; links out of the model's reach score 0; the same explainer seed gives the same explanation; stability compares only links with a score.
+- [tests/test_score_explanations.py](tests/test_score_explanations.py): own and neighbours' links are told apart; ties are broken at random; taking links off changes what the model sees; hit@1 and ROC-AUC on a hand-made memory; memories without a decisive link are left out; taking the decisive link off is noticed; shuffling only matters for inputs the model uses.
 
 ---
 
@@ -731,4 +891,4 @@ python -m unittest discover tests
 |---|---|---|
 | 1 | Ablations: without the text, without the tries, without each link type | `src/run_gcn.py` |
 | 2 | R-GCN (one weight per link type), and a simulator setting where some link types break more easily | `src/gcn_model.py`, `src/simulator.py` |
-| 3 | Explainability (GNNExplainer), after the simulator records why each memory got its label | — |
+| 3 | Explainability on more seed blocks (only block 0 so far, so no ± yet), and for the task 2 link model | `src/run_explain.py --first-seed 1000`, … |
