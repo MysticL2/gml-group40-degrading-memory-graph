@@ -249,5 +249,8 @@ outputs/links/
 # baseline checkpoints (results/task_a.csv is the summary to commit)
 outputs/baselines/
 
+# GNNExplainer explanations and the model they explain (src/run_explain.py)
+outputs/explain/
+
 # Mac
 .DS_Store
